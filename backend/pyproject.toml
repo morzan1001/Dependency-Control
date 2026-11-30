@@ -17,7 +17,7 @@ motor = "^3.3.2"
 pyjwt = {extras = ["crypto"], version = "^2.15.1"}
 passlib = {extras = ["argon2"], version = "^1.7.4"}
 python-multipart = ">=0.0.26,<0.0.35"
-httpx = "^0.28.1"
+httpx = ">=0.28.1,<0.30.0"
 redis = ">=7.4,<9.0"
 email-validator = "^2.1.0"
 pyotp = "^2.9.0"
