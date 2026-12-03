@@ -1,6 +1,6 @@
 import pytest
 
-from app.models.team import GitHubTeamBinding, Team, TeamMember
+from app.models.team import GitHubTeamBinding, Team
 from app.repositories.teams import TeamRepository
 from app.services.github import GitHubService, _HolderBinding
 from tests.mocks.fake_mongo import FakeDatabase
