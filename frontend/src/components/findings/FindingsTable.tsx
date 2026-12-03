@@ -157,6 +157,7 @@ interface FindingsTableProps {
     readonly category?: string;
     readonly search?: string;
     readonly severity?: string;
+    readonly priority?: string;
     readonly scanContext?: ScanContext;
     /** Top offset (px) for the sticky table header, e.g. when a sticky TabsList sits above. */
     readonly stickyHeaderTop?: number;
@@ -181,7 +182,7 @@ function reportUnresolved(outcome: RelatedFindingLookup): void {
     toast.warning('Could not open that finding', { description: 'This scan holds no finding with that reference' })
 }
 
-export function FindingsTable({ scanId, projectId, category, search, severity, scanContext, stickyHeaderTop = 0, licenseCategory, hideInfo, waivedFilter = "active", directOnly = false, hideHistoricalSecrets = false }: FindingsTableProps) {
+export function FindingsTable({ scanId, projectId, category, search, severity, priority, scanContext, stickyHeaderTop = 0, licenseCategory, hideInfo, waivedFilter = "active", directOnly = false, hideHistoricalSecrets = false }: FindingsTableProps) {
     const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null)
     const sort = useSortState('severity')
     const [searchParams, setSearchParams] = useSearchParams()
@@ -227,7 +228,7 @@ export function FindingsTable({ scanId, projectId, category, search, severity, s
     }
 
     const findings = useInfiniteQuery({
-        queryKey: ['findings', scanId, category, search, severity, sort.sortBy, sort.sortOrder, licenseCategory, hideInfo, waivedFilter, directOnly, hideHistoricalSecrets],
+        queryKey: ['findings', scanId, category, search, severity, priority, sort.sortBy, sort.sortOrder, licenseCategory, hideInfo, waivedFilter, directOnly, hideHistoricalSecrets],
         queryFn: async ({ pageParam = 0 }) => {
             const res = await scanApi.getFindings(scanId, {
                 skip: pageParam,
@@ -235,6 +236,7 @@ export function FindingsTable({ scanId, projectId, category, search, severity, s
                 category,
                 search,
                 severity,
+                ...(priority ? { priority } : {}),
                 sort_by: sort.sortBy,
                 sort_order: sort.sortOrder,
                 ...(licenseCategory ? { license_category: licenseCategory } : {}),

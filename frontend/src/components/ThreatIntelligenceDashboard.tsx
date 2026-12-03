@@ -17,11 +17,15 @@ import {
   Activity,
   type LucideIcon,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { EnhancedStats } from '@/types/scan'
 
 interface Props {
   stats: EnhancedStats
   className?: string
+  // When both are given, the prioritized tiles link to the matching findings.
+  projectId?: string
+  scanId?: string
 }
 
 function CountRow({ icon: Icon, iconClass, label, count, variant = 'secondary', className }: Readonly<{
@@ -38,7 +42,9 @@ function CountRow({ icon: Icon, iconClass, label, count, variant = 'secondary', 
   )
 }
 
-export function ThreatIntelligenceDashboard({ stats, className }: Readonly<Props>) {
+export function ThreatIntelligenceDashboard({ stats, className, projectId, scanId }: Readonly<Props>) {
+  const findingsLink = (query: string) =>
+    projectId && scanId ? `/projects/${projectId}/scans/${scanId}?${query}` : undefined
   const threatIntel = stats.threat_intel
   const reachability = stats.reachability
   const prioritized = stats.prioritized
@@ -56,23 +62,27 @@ export function ThreatIntelligenceDashboard({ stats, className }: Readonly<Props
     {
       box: 'bg-red-500/10 border border-red-500/20', tone: 'text-severity-critical', icon: AlertTriangle,
       label: 'Action Required', value: prioritized?.actionable_critical || 0, caption: 'Critical + Exploitable',
+      to: findingsLink('priority=actionable&severity=CRITICAL'),
       tooltip: 'Critical vulnerabilities that are either in CISA KEV (actively exploited) or have high EPSS (>10%), ' +
         'and not ruled out by reachability analysis. These require immediate attention.',
     },
     {
       box: 'bg-orange-500/10 border border-orange-500/20', tone: 'text-severity-high', icon: Activity,
       label: 'High Priority', value: prioritized?.actionable_high || 0, caption: 'High + Exploitable',
+      to: findingsLink('priority=actionable&severity=HIGH'),
       tooltip: 'High severity vulnerabilities with real exploitation risk (KEV or high EPSS), ' +
         'not ruled out by reachability analysis.',
     },
     {
       box: 'bg-primary/10 border border-primary/20', tone: 'text-primary', icon: Target,
       label: 'Total Actionable', value: actionableCount, caption: `of ${totalVulns} total`,
+      to: findingsLink('priority=actionable'),
       tooltip: 'All vulnerabilities that are exploitable (KEV or high EPSS) and not ruled out by reachability analysis.',
     },
     {
       box: 'bg-muted border', tone: 'text-muted-foreground', icon: ZapOff,
       label: 'Deprioritized', value: deprioritizedCount, caption: 'Low risk or unreachable',
+      to: undefined,
       tooltip: 'Vulnerabilities that are either unreachable in your code OR have low exploitation probability ' +
         '(low EPSS, not in KEV). These can be safely deferred.',
     },
@@ -123,18 +133,25 @@ export function ThreatIntelligenceDashboard({ stats, className }: Readonly<Props
               <TooltipProvider key={tile.label}>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className={`p-3 rounded-lg ${tile.box}`}>
-                      <div className={`flex items-center gap-2 ${tile.tone} mb-1`}>
-                        <tile.icon className="h-4 w-4" />
-                        <span className="text-xs font-medium">{tile.label}</span>
-                      </div>
-                      <div className={`text-2xl font-bold ${tile.tone}`}>
-                        {tile.value}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {tile.caption}
-                      </div>
-                    </div>
+                    {(() => {
+                      const inner = (
+                        <>
+                          <div className={`flex items-center gap-2 ${tile.tone} mb-1`}>
+                            <tile.icon className="h-4 w-4" />
+                            <span className="text-xs font-medium">{tile.label}</span>
+                          </div>
+                          <div className={`text-2xl font-bold ${tile.tone}`}>{tile.value}</div>
+                          <div className="text-xs text-muted-foreground">{tile.caption}</div>
+                        </>
+                      )
+                      return tile.to ? (
+                        <Link to={tile.to} className={`block p-3 rounded-lg ${tile.box} hover:ring-2 hover:ring-primary/40`}>
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div className={`p-3 rounded-lg ${tile.box}`}>{inner}</div>
+                      )
+                    })()}
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="max-w-xs">{tile.tooltip}</p>

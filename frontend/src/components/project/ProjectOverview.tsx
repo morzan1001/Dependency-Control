@@ -267,7 +267,7 @@ export function ProjectOverview({ projectId, selectedBranches }: Readonly<Projec
         </Card>
       </div>
 
-      {hasEnhancedStats && <ThreatIntelligenceDashboard stats={stats} />}
+      {hasEnhancedStats && <ThreatIntelligenceDashboard stats={stats} projectId={projectId} scanId={activeScanId} />}
 
       {stats.secret_priority && <SecretPriorityCard counts={stats.secret_priority} />}
 

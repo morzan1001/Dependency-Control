@@ -188,6 +188,7 @@ export default function ScanDetails() {
   const sbomParam = searchParams.get('sbom');
   const namedSbomSource = searchParams.has('sbomSource');
   const severityFilter = searchParams.get('severity') || undefined;
+  const priorityFilter = searchParams.get('priority') || undefined;
 
   const [complianceLicenseCategory, setComplianceLicenseCategory] = useState<string | undefined>(undefined);
   const [directOnly, setDirectOnly] = useState(false);
@@ -519,6 +520,7 @@ export default function ScanDetails() {
                         projectId={projectId!}
                         category={tab.category}
                         severity={tab.value === 'overview' ? severityFilter : undefined}
+                        priority={tab.value === 'overview' ? priorityFilter : undefined}
                         scanContext={scanContext}
                         stickyHeaderTop={0}
                         licenseCategory={licenseCategory}

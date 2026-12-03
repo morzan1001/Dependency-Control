@@ -423,6 +423,8 @@ export interface ScanFindingsParams {
   direct_only?: boolean;
   /** True: hide secrets no longer present in the current git tree (history-only). */
   hide_historical_secrets?: boolean;
+  /** 'actionable' (KEV/high-EPSS, reachable) or 'kev' — mirrors the prioritized-view tiles. */
+  priority?: string;
 }
 
 export type ScanFindingsResponse = PaginatedResponse<Finding>;

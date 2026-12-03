@@ -114,3 +114,26 @@ describe("ThreatIntelligenceDashboard actionable counts", () => {
     expect(screen.queryByText(/Exploitable \+ Reachable/)).not.toBeInTheDocument();
   });
 });
+
+describe("ThreatIntelligenceDashboard deep links", () => {
+  it("links prioritized tiles to the matching findings when project/scan ids are given", () => {
+    const { MemoryRouter } = require("react-router-dom");
+    render(
+      <MemoryRouter>
+        <ThreatIntelligenceDashboard
+          stats={makeStats({ total: 5, deprioritized_count: 0, actionable_total: 3, actionable_critical: 2, actionable_high: 1 })}
+          projectId="P"
+          scanId="S"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Action Required/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable&severity=CRITICAL");
+    expect(screen.getByRole("link", { name: /High Priority/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable&severity=HIGH");
+    expect(screen.getByRole("link", { name: /Total Actionable/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable");
+  });
+
+  it("renders plain tiles without ids (no router needed)", () => {
+    render(<ThreatIntelligenceDashboard stats={makeStats({ total: 5, deprioritized_count: 0, actionable_total: 3 })} />);
+    expect(screen.queryByRole("link", { name: /Action Required/ })).not.toBeInTheDocument();
+  });
+});
