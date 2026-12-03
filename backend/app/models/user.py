@@ -4,6 +4,7 @@ from pydantic import EmailStr, Field
 
 from app.core.constants import AUTH_PROVIDER_LOCAL
 from app.core.notification_prefs import NotificationPreferences
+from app.models.notification_filter import NotificationFilter
 from app.models.types import MongoDocument
 
 
@@ -29,6 +30,7 @@ class User(MongoDocument):
     slack_username: str | None = None
     mattermost_username: str | None = None
     notification_preferences: NotificationPreferences = Field(default_factory=dict)
+    notification_filter: NotificationFilter | None = None
 
     @property
     def is_local(self) -> bool:

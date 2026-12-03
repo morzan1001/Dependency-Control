@@ -10,6 +10,7 @@ from app.core.constants import (
     NotificationEvent,
 )
 from app.core.http_utils import gather_bounded
+from app.models.notification_filter import any_finding_matches
 from app.models.project import Project
 from app.models.user import User
 from app.repositories.projects import ProjectRepository
@@ -166,6 +167,7 @@ class NotificationService:
         html_message: str | None = None,
         slack_blocks: list[dict[str, Any]] | None = None,
         mattermost_props: dict[str, Any] | None = None,
+        finding_views: list[dict[str, Any]] | None = None,
     ) -> None:
         enforced = (project.enforced_notification_preferences or {}) if project.enforce_notification_settings else None
         if enforced is not None and not enforced.get(event_type):
@@ -179,9 +181,16 @@ class NotificationService:
         recipients = []
         for doc in await UserRepository(db).find_by_ids(list(project_prefs)):
             user = User(**doc)
-            if user.is_active:
-                prefs = enforced or project_prefs[user.id] or user.notification_preferences or {}
-                recipients.append((user, prefs.get(event_type, [])))
+            if not user.is_active:
+                continue
+            if (
+                finding_views is not None
+                and user.notification_filter is not None
+                and not any_finding_matches(finding_views, user.notification_filter)
+            ):
+                continue
+            prefs = enforced or project_prefs[user.id] or user.notification_preferences or {}
+            recipients.append((user, prefs.get(event_type, [])))
         await self._deliver(
             db,
             recipients,

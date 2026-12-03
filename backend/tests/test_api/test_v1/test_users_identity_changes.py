@@ -240,6 +240,19 @@ class TestRenames:
 
         assert await _stored(db, LOCAL_ID) == LOCAL
 
+    @pytest.mark.asyncio
+    async def test_a_profile_request_saves_the_notification_filter(self, db):
+        await _patch_me(
+            db, LOCAL, notification_filter={"min_severity": "high", "only_actionable": False, "only_with_fix": True}
+        )
+
+        stored = await _stored(db, LOCAL_ID)
+        assert stored["notification_filter"] == {
+            "min_severity": "HIGH",
+            "only_actionable": False,
+            "only_with_fix": True,
+        }
+
 
 class TestUpdateUserIdentityFields:
     @pytest.mark.asyncio

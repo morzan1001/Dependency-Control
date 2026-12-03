@@ -46,6 +46,16 @@ def get_severity_value(severity: str | None) -> int:
     return SEVERITY_ORDER.get(severity.upper(), 0)
 
 
+def normalize_severity(severity: str | None) -> str | None:
+    """Canonical upper-case severity, rejecting unknown labels so a filter cannot silently match nothing."""
+    if severity is None:
+        return None
+    normalized = severity.upper()
+    if normalized not in SEVERITY_ORDER:
+        raise ValueError(f"Invalid severity '{severity}'. Valid severities: {sorted(SEVERITY_ORDER)}")
+    return normalized
+
+
 def max_severity[S: str | None](*severities: S) -> S:
     return max(severities, key=get_severity_value)
 

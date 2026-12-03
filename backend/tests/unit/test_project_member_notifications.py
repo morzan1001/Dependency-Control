@@ -8,7 +8,15 @@ _ALL_CHANNELS = ["email", "slack", "mattermost"]
 _MUTED = {"analysis_completed": [], _EVENT: []}
 
 
-async def _seed_user(db, uid: str, *, active: bool = True, prefs: dict | None = None, slack: str | None = None) -> None:
+async def _seed_user(
+    db,
+    uid: str,
+    *,
+    active: bool = True,
+    prefs: dict | None = None,
+    slack: str | None = None,
+    nfilter: dict | None = None,
+) -> None:
     await db.users.insert_one(
         {
             "_id": uid,
@@ -19,6 +27,7 @@ async def _seed_user(db, uid: str, *, active: bool = True, prefs: dict | None = 
             "is_active": active,
             "permissions": [],
             "notification_preferences": prefs or {},
+            "notification_filter": nfilter,
         }
     )
 
@@ -42,6 +51,16 @@ async def _notify(db, project: Project) -> set[tuple[str, str]]:
     sent: set[tuple[str, str]] = set()
     await _recording_service(sent).notify_project_members(project, _EVENT, "s", "m", db)
     return sent
+
+
+async def _notify_views(db, project: Project, views: list[dict]) -> set[tuple[str, str]]:
+    sent: set[tuple[str, str]] = set()
+    await _recording_service(sent).notify_project_members(project, _EVENT, "s", "m", db, finding_views=views)
+    return sent
+
+
+_CRITICAL_VIEW = {"severity": "CRITICAL", "actionable": True, "has_fix": True}
+_HIGH_VIEW = {"severity": "HIGH", "actionable": False, "has_fix": False}
 
 
 def _on_every_channel(uid: str) -> set[tuple[str, str]]:
@@ -135,6 +154,34 @@ async def test_nobody_subscribed_reads_no_settings(db):
     db.system_settings.find_one = None
 
     assert await _notify(db, Project(id="p", name="p", members=[ProjectMember(user_id="u-member")])) == set()
+
+
+@pytest.mark.asyncio
+async def test_a_member_filter_drops_an_alert_whose_findings_miss_its_minimum_severity(db):
+    await _seed_user(db, "u-strict", prefs={_EVENT: ["email"]}, nfilter={"min_severity": "CRITICAL"})
+    await _seed_user(db, "u-open", prefs={_EVENT: ["email"]})
+    project = Project(
+        id="p", name="p",
+        members=[ProjectMember(user_id="u-strict"), ProjectMember(user_id="u-open")],
+    )
+
+    assert await _notify_views(db, project, [_HIGH_VIEW]) == {("email", "u-open@test.com")}
+
+
+@pytest.mark.asyncio
+async def test_a_member_filter_passes_an_alert_whose_findings_meet_its_minimum_severity(db):
+    await _seed_user(db, "u-strict", prefs={_EVENT: ["email"]}, nfilter={"min_severity": "CRITICAL"})
+    project = Project(id="p", name="p", members=[ProjectMember(user_id="u-strict")])
+
+    assert await _notify_views(db, project, [_CRITICAL_VIEW]) == {("email", "u-strict@test.com")}
+
+
+@pytest.mark.asyncio
+async def test_without_finding_views_a_member_filter_is_ignored(db):
+    await _seed_user(db, "u-strict", prefs={_EVENT: ["email"]}, nfilter={"min_severity": "CRITICAL"})
+    project = Project(id="p", name="p", members=[ProjectMember(user_id="u-strict")])
+
+    assert await _notify(db, project) == {("email", "u-strict@test.com")}
 
 
 @pytest.mark.asyncio

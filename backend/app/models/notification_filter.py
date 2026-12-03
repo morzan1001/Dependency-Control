@@ -1,8 +1,8 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
-from app.core.constants import get_severity_value
+from app.core.constants import get_severity_value, normalize_severity
 from app.core.risk_scoring import is_actionable_vulnerability
 from app.services.recommendation.common import live_fixed_version
 
@@ -13,6 +13,8 @@ class NotificationFilter(BaseModel):
     min_severity: str | None = None
     only_actionable: bool = False
     only_with_fix: bool = False
+
+    _normalize_min_severity = field_validator("min_severity")(normalize_severity)
 
 
 def finding_view(finding: dict[str, Any]) -> dict[str, Any]:

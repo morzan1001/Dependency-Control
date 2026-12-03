@@ -11,7 +11,6 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_fiel
 
 from app.core.config import settings
 from app.core.constants import (
-    SEVERITY_ORDER,
     WEBHOOK_ACCEPTED_EVENT_NAMES,
     WEBHOOK_BLOCKED_HOSTNAMES,
     WEBHOOK_EVENT_ALIASES,
@@ -19,6 +18,7 @@ from app.core.constants import (
     WEBHOOK_LOOPBACK_HOSTS,
     WEBHOOK_VALID_EVENTS,
     WebhookType,
+    normalize_severity,
 )
 from app.schemas._not_null import reject_null
 
@@ -123,19 +123,10 @@ def detect_webhook_type(url: str) -> WebhookType:
     return "generic"
 
 
-def validate_min_severity(severity: str | None) -> str | None:
-    if severity is None:
-        return None
-    normalized = severity.upper()
-    if normalized not in SEVERITY_ORDER:
-        raise ValueError(f"Invalid severity '{severity}'. Valid severities: {sorted(SEVERITY_ORDER)}")
-    return normalized
-
-
 WebhookUrl = Annotated[str, AfterValidator(validate_webhook_url)]
 WebhookEvents = Annotated[list[str], AfterValidator(validate_webhook_events)]
 WebhookHeaders = Annotated[dict[str, str], AfterValidator(validate_webhook_headers)]
-MinSeverity = Annotated[str | None, AfterValidator(validate_min_severity)]
+MinSeverity = Annotated[str | None, AfterValidator(normalize_severity)]
 
 
 class WebhookCreate(BaseModel):

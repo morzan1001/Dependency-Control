@@ -117,6 +117,18 @@ def _fixable_summary(finding: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _build_fix_available_message(project_name: str, items: list[dict[str, Any]], link: str) -> tuple[str, str]:
+    lines = [
+        f"- {item['component']} {item['version']} → {item['fixed_version']} ({item['cve'] or 'advisory'})"
+        for item in items[:_TOP_VULNS_SHOWN]
+    ]
+    body = "\n".join(lines)
+    if len(items) > _TOP_VULNS_SHOWN:
+        body += f"\n… and {len(items) - _TOP_VULNS_SHOWN} more."
+    message = f"{len(items)} vulnerability fix(es) are now available for {project_name}.\n{body}\n\nView full report: {link}"
+    return f"Fixes Available: {project_name}", message
+
+
 async def _announce_fix_available(
     db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]]
 ) -> None:
@@ -132,14 +144,24 @@ async def _announce_fix_available(
         fingerprint = sorted({(item["cve"], item["component"], item["fixed_version"]) for item in items})
         if await _announcement_revision(db, scan_id, NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE, fingerprint) is None:
             return
+        finding_views = [finding_view(f) for f in fixable]
         await webhook_service.trigger_fix_available(
             db=db,
             scan_id=scan_id,
             project_id=str(project.id),
             project_name=project.name,
             fixable=items,
-            finding_views=[finding_view(f) for f in fixable],
+            finding_views=finding_views,
             team_ids=project.team_ids,
+        )
+        subject, message = _build_fix_available_message(project.name, items, scan_link(str(project.id), scan_id))
+        await notification_service.notify_project_members(
+            project=project,
+            event_type=NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE,
+            subject=subject,
+            message=message,
+            db=db,
+            finding_views=finding_views,
         )
         logger.info("Sent vulnerability.fix_available for %s: %d newly fixable", project.name, len(items))
     except Exception as e:
@@ -336,6 +358,7 @@ async def send_scan_notifications(
             key=lambda v: (not v.in_kev, -(v.epss_score or 0), -get_severity_value(v.severity)),
         )[:_TOP_VULNS_SHOWN]
         critical_count = sum(1 for v in priority_vulns if v.severity == "CRITICAL")
+        finding_views = [finding_view(f) for f in vulnerability_findings]
 
         subject, message = _build_vulnerability_message(
             project.name,
@@ -377,6 +400,7 @@ async def send_scan_notifications(
             html_message=vuln_html,
             slack_blocks=build_vulnerability_found_blocks(**vulnerability_card),
             mattermost_props=mm_vulnerability_props(**vulnerability_card),
+            finding_views=finding_views,
         )
 
         logger.info(
@@ -396,7 +420,7 @@ async def send_scan_notifications(
             high_epss_count=len(high_epss_vulns),
             priority_count=len(priority_vulns),
             top_vulnerabilities=[v.model_dump() for v in top_vulns],
-            finding_views=[finding_view(f) for f in vulnerability_findings],
+            finding_views=finding_views,
             team_ids=project.team_ids,
         )
 

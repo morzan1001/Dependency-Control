@@ -5,6 +5,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, Str
 
 from app.core.constants import AUTH_PROVIDER_LOCAL
 from app.core.notification_prefs import NotificationPreferences, StrictNotificationPreferences
+from app.models.notification_filter import NotificationFilter
 from app.models.types import PyObjectId
 from app.schemas._not_null import reject_null
 
@@ -86,6 +87,7 @@ class UserUpdateMe(BaseModel):
     slack_username: str | None = None
     mattermost_username: str | None = None
     notification_preferences: StrictNotificationPreferences = None
+    notification_filter: NotificationFilter | None = None
 
     _not_null = field_validator("username")(reject_null)
 
@@ -115,6 +117,7 @@ class UserResponse(BaseModel):
     slack_username: str | None = None
     mattermost_username: str | None = None
     notification_preferences: NotificationPreferences = None
+    notification_filter: NotificationFilter | None = None
     totp_enabled: bool = False
     is_verified: bool = False
     pending_email: str | None = None
