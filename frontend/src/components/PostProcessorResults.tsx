@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -114,7 +115,20 @@ const REACHABILITY_BARS = [
   { level: "unknown", label: "Unknown", icon: AlertTriangle, iconClass: "text-gray-400", barClass: "bg-gray-100 [&>div]:bg-gray-400" },
 ] as const;
 
-export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
+function BandLink({ to, className, children }: Readonly<{ to?: string; className: string; children: ReactNode }>) {
+  return to ? (
+    <Link to={to} className={`${className} cursor-pointer hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/40`}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+
+export function EPSSKEVResults({ data, projectId, scanId }: Readonly<{ data: EPSSKEVSummary; projectId?: string; scanId?: string }>) {
+  // Bild-1 counts include waived findings, so its links open the list with waived shown to match.
+  const bandLink = (params: string) =>
+    projectId && scanId ? `/projects/${projectId}/scans/${scanId}?${params}&waived=all` : undefined;
   // Target the Progress indicator, not the track, so bars aren't all rendered full.
   const getMaturityColor = (maturity: string) => {
     switch (maturity) {
@@ -187,7 +201,7 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
                 return order.indexOf(a) - order.indexOf(b);
               })
               .map(([maturity, count]) => (
-                <div key={maturity} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <BandLink key={maturity} to={bandLink(`maturity=${maturity}`)} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <div className="w-full text-sm sm:w-32">{getMaturityLabel(maturity)}</div>
                   <div className="flex-1">
                     <Progress
@@ -196,7 +210,7 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
                     />
                   </div>
                   <div className="w-12 text-right text-sm font-medium">{count}</div>
-                </div>
+                </BandLink>
               ))}
           </div>
         </CardContent>
@@ -211,7 +225,7 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-3">
-            <div className="flex items-center justify-between p-4 rounded-lg bg-red-50 dark:bg-red-950">
+            <BandLink to={bandLink("epss=high")} className="flex items-center justify-between p-4 rounded-lg bg-red-50 dark:bg-red-950">
               <div>
                 <p className="text-sm font-medium text-severity-critical">High (&gt;10%)</p>
                 <p className="text-xs text-severity-critical">Likely to be exploited</p>
@@ -219,8 +233,8 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
               <span className="text-2xl font-bold text-severity-critical">
                 {data.epss_scores.high}
               </span>
-            </div>
-            <div className="flex items-center justify-between p-4 rounded-lg bg-yellow-50 dark:bg-yellow-950">
+            </BandLink>
+            <BandLink to={bandLink("epss=medium")} className="flex items-center justify-between p-4 rounded-lg bg-yellow-50 dark:bg-yellow-950">
               <div>
                 <p className="text-sm font-medium text-severity-medium">Medium (1-10%)</p>
                 <p className="text-xs text-severity-medium">Moderate probability</p>
@@ -228,8 +242,8 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
               <span className="text-2xl font-bold text-severity-medium">
                 {data.epss_scores.medium}
               </span>
-            </div>
-            <div className="flex items-center justify-between p-4 rounded-lg bg-green-50 dark:bg-green-950">
+            </BandLink>
+            <BandLink to={bandLink("epss=low")} className="flex items-center justify-between p-4 rounded-lg bg-green-50 dark:bg-green-950">
               <div>
                 <p className="text-sm font-medium text-success">Low (&lt;1%)</p>
                 <p className="text-xs text-success">Low probability</p>
@@ -237,7 +251,7 @@ export function EPSSKEVResults({ data }: Readonly<{ data: EPSSKEVSummary }>) {
               <span className="text-2xl font-bold text-success">
                 {data.epss_scores.low}
               </span>
-            </div>
+            </BandLink>
           </div>
         </CardContent>
       </Card>
@@ -569,7 +583,7 @@ export function ReachabilityResults({ data }: Readonly<{ data: ReachabilitySumma
   );
 }
 
-export function PostProcessorResultCard({ scanId, resultId, analyzerName }: Readonly<{ scanId: string; resultId: string; analyzerName: string }>) {
+export function PostProcessorResultCard({ scanId, resultId, analyzerName, projectId }: Readonly<{ scanId: string; resultId: string; analyzerName: string; projectId?: string }>) {
   const { data: result, isPending, isError, isSuccess } = useScanResult(scanId, resultId);
 
   const getIcon = () => {
@@ -623,7 +637,7 @@ export function PostProcessorResultCard({ scanId, resultId, analyzerName }: Read
         {isPending && <Skeleton className="h-40" />}
         {isError && <p className="text-sm text-muted-foreground">The result could not be loaded.</p>}
         {isSuccess && analyzerName === "epss_kev" && (
-          <EPSSKEVResults data={result as EPSSKEVSummary} />
+          <EPSSKEVResults data={result as EPSSKEVSummary} projectId={projectId} scanId={scanId} />
         )}
         {isSuccess && analyzerName === "reachability" && (
           <ReachabilityResults data={result as ReachabilitySummary} />

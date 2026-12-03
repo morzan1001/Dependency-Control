@@ -43,6 +43,37 @@ describe("EPSSKEVResults exploit maturity bars", () => {
   });
 });
 
+describe("EPSSKEVResults deep links", () => {
+  const { MemoryRouter } = require("react-router-dom");
+  const linked = { ...baseData, epss_scores: { high: 2, medium: 1, low: 3 } };
+
+  it("links maturity rows and EPSS cards to the scan findings, including waived", () => {
+    render(
+      <MemoryRouter>
+        <EPSSKEVResults data={linked} projectId="P" scanId="S" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Weaponized/ })).toHaveAttribute("href", "/projects/P/scans/S?maturity=weaponized&waived=all");
+    expect(screen.getByRole("link", { name: /Likely to be exploited/ })).toHaveAttribute("href", "/projects/P/scans/S?epss=high&waived=all");
+    expect(screen.getByRole("link", { name: /Moderate probability/ })).toHaveAttribute("href", "/projects/P/scans/S?epss=medium&waived=all");
+  });
+
+  it("does not link the KEV, enriched or average tiles", () => {
+    render(
+      <MemoryRouter>
+        <EPSSKEVResults data={{ ...linked, kev_matches: 3 }} projectId="P" scanId="S" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("KEV CVEs at scan time").closest("a")).toBeNull();
+    expect(screen.getByText("EPSS Enriched").closest("a")).toBeNull();
+  });
+
+  it("renders plain numbers without ids", () => {
+    render(<EPSSKEVResults data={linked} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
 describe("EPSSKEVResults risk-score tile label", () => {
   it("does not reuse the dashboard's 'Avg Risk Score' wording", () => {
     // This avg_risk_score averages per-CVE threat scores, the dashboard's project exposure: one label would mislead.

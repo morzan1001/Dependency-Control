@@ -403,6 +403,7 @@ export function ProjectOverview({ projectId, selectedBranches }: Readonly<Projec
                   scanId={result.scan_id}
                   resultId={result.id}
                   analyzerName={result.analyzer_name}
+                  projectId={projectId}
                 />
               ))}
           </div>
