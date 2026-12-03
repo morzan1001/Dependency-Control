@@ -48,7 +48,27 @@ describe('NotificationPreferencesCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Notification preferences saved'))
-    expect(userApi.updateMe).toHaveBeenCalledWith({ notification_preferences: { vulnerability_found: ['email'] } })
+    expect(userApi.updateMe).toHaveBeenCalledWith({
+      notification_preferences: { vulnerability_found: ['email'] },
+      notification_filter: { min_severity: null, only_actionable: false, only_with_fix: false },
+    })
+  })
+
+  it('saves the criticality filter alongside the channels', async () => {
+    vi.mocked(userApi.updateMe).mockResolvedValue(USER)
+    renderCard()
+
+    fireEvent.click(screen.getByRole('combobox', { name: /Minimum severity/i }))
+    fireEvent.click(screen.getByRole('option', { name: 'High' }))
+    fireEvent.click(screen.getByLabelText(/Only when a fix is available/i))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
+
+    await waitFor(() => expect(userApi.updateMe).toHaveBeenCalled())
+    expect(vi.mocked(userApi.updateMe).mock.calls[0][0].notification_filter).toEqual({
+      min_severity: 'HIGH',
+      only_actionable: false,
+      only_with_fix: true,
+    })
   })
 
   it('names a save that failed and why', async () => {

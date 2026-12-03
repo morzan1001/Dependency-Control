@@ -1,3 +1,9 @@
+export interface NotificationFilter {
+  min_severity: string | null;
+  only_actionable: boolean;
+  only_with_fix: boolean;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -11,6 +17,7 @@ export interface User {
   slack_username?: string;
   mattermost_username?: string;
   notification_preferences?: Record<string, string[]>;
+  notification_filter?: NotificationFilter | null;
   status?: 'active' | 'invited';
 }
 
@@ -37,6 +44,7 @@ export interface UserUpdateMe {
   slack_username?: string | null;
   mattermost_username?: string | null;
   notification_preferences?: Record<string, string[]>;
+  notification_filter?: NotificationFilter;
 }
 
 export interface SystemInvitation {
