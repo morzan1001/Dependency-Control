@@ -7,6 +7,9 @@ from pymongo import ReturnDocument
 
 from app.core.config import scan_link
 from app.core.constants import (
+    NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE,
+    SCAN_STATUS_COMPLETED,
+    SCAN_STATUS_COMPLETED_WITH_ERRORS,
     DETAILS_KEY_IN_KEV,
     DETAILS_KEY_KEV_RANSOMWARE,
     NOTIFICATION_EVENT_ANALYSIS_COMPLETED,
@@ -23,6 +26,8 @@ from app.models.stats import Stats
 from app.repositories.system_settings import SystemSettingsRepository
 from app.schemas.notification import PRIORITY_VULNS_LABEL, AlertVulnerability
 from app.services.analysis.registry import POST_PROCESSOR_ANALYZERS
+from app.services.analytics.findings_delta import finding_identity_key
+from app.services.recommendation.common import live_advisories, live_fixed_version
 from app.services.analysis.runner import AnalyzerOutcome
 from app.services.analysis.types import Database
 from app.services.notifications import notification_service
@@ -67,6 +72,84 @@ def _is_high_epss(vuln: AlertVulnerability) -> bool:
 
 def _is_priority(vuln: AlertVulnerability) -> bool:
     return vuln.severity in ("CRITICAL", "HIGH") or vuln.in_kev or _is_high_epss(vuln)
+
+
+async def _previous_scan_vuln_findings(db: Database, scan_id: str, project: Project) -> list[dict[str, Any]] | None:
+    """The previous completed scan's vulnerability findings on the same branch; None when there is no predecessor."""
+    current = await db.scans.find_one({"_id": scan_id}, {"branch": 1, "created_at": 1})
+    if not current or current.get("created_at") is None:
+        return None
+    previous = await db.scans.find_one(
+        {
+            "project_id": str(project.id),
+            "branch": current.get("branch"),
+            "created_at": {"$lt": current["created_at"]},
+            "status": {"$in": [SCAN_STATUS_COMPLETED, SCAN_STATUS_COMPLETED_WITH_ERRORS]},
+        },
+        {"_id": 1},
+        sort=[("created_at", -1)],
+    )
+    if not previous:
+        return None
+    return await db.findings.find({"scan_id": previous["_id"], "type": "vulnerability"}).to_list(None)
+
+
+def _fixable_summary(finding: dict[str, Any]) -> dict[str, Any]:
+    advisories = live_advisories(finding.get("details"))
+    cve = next((canonical_cve(a) for a in advisories if canonical_cve(a)), "")
+    return {
+        "cve": cve,
+        "component": finding.get("component", ""),
+        "version": finding.get("version") or "",
+        "fixed_version": live_fixed_version(finding),
+        "severity": finding.get("severity"),
+    }
+
+
+async def _announce_fix_available(
+    db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]], link: str
+) -> None:
+    """Alert when a vulnerability gained a fix the previous scan on this branch did not have."""
+    try:
+        previous = await _previous_scan_vuln_findings(db, scan_id, project)
+        if previous is None:
+            return
+        fixable = newly_fixable(findings, previous)
+        if not fixable:
+            return
+        items = [_fixable_summary(f) for f in fixable]
+        fingerprint = sorted({(item["cve"], item["component"], item["fixed_version"]) for item in items})
+        if await _announcement_revision(db, scan_id, NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE, fingerprint) is None:
+            return
+        await webhook_service.trigger_fix_available(
+            db=db,
+            scan_id=scan_id,
+            project_id=str(project.id),
+            project_name=project.name,
+            fixable=items,
+            team_ids=project.team_ids,
+        )
+        logger.info("Sent vulnerability.fix_available for %s: %d newly fixable", project.name, len(items))
+    except Exception as e:
+        logger.exception("Failed to process fix-available notifications: %s", e)
+
+
+def newly_fixable(
+    current_findings: list[dict[str, Any]], previous_findings: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Vulnerability findings that now carry a fix but did not in the previous scan (by cross-scan identity)."""
+    previously_fixed = {
+        finding_identity_key(finding): live_fixed_version(finding)
+        for finding in previous_findings
+        if finding.get("type") == "vulnerability"
+    }
+    result = []
+    for finding in current_findings:
+        if finding.get("type") != "vulnerability" or not live_fixed_version(finding):
+            continue
+        if not previously_fixed.get(finding_identity_key(finding)):
+            result.append(finding)
+    return result
 
 
 def _categorize_vulnerabilities(
@@ -220,6 +303,8 @@ async def send_scan_notifications(
             revision=revision,
             team_ids=project.team_ids,
         )
+
+    await _announce_fix_available(db, scan_id, project, findings, link)
 
     try:
         vulnerability_findings = [f for f in findings if f["type"] == "vulnerability"]

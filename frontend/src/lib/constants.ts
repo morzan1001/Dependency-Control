@@ -131,6 +131,11 @@ export const WEBHOOK_EVENTS = [
     description: 'Fires when a scan finds critical, high, KEV or high-EPSS vulnerabilities.',
   },
   {
+    id: 'vulnerability.fix_available',
+    label: 'Fix Available',
+    description: 'Fires when a vulnerability gains a fix the previous scan on this branch did not have.',
+  },
+  {
     id: 'analysis.failed',
     label: 'Analysis Failed',
     description: 'Fires when a scan or analysis run fails.',

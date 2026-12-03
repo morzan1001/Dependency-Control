@@ -621,6 +621,7 @@ NOTIFICATION_CHANNELS: list[str] = list(get_args(NotificationChannel))
 NotificationEvent = Literal[
     "analysis_completed",
     "vulnerability_found",
+    "vulnerability_fix_available",
     "analysis_failed",
     "sbom_ingested",
     "crypto_asset_ingested",
@@ -630,6 +631,7 @@ NotificationEvent = Literal[
 ]
 NOTIFICATION_EVENT_ANALYSIS_COMPLETED: NotificationEvent = "analysis_completed"
 NOTIFICATION_EVENT_VULNERABILITY_FOUND: NotificationEvent = "vulnerability_found"
+NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE: NotificationEvent = "vulnerability_fix_available"
 NOTIFICATION_EVENT_ANALYSIS_FAILED: NotificationEvent = "analysis_failed"
 NOTIFICATION_EVENT_SBOM_INGESTED: NotificationEvent = "sbom_ingested"
 NOTIFICATION_EVENT_CRYPTO_ASSET_INGESTED: NotificationEvent = "crypto_asset_ingested"
@@ -704,6 +706,7 @@ WEBHOOK_RESPONSE_BODY_LIMIT_BYTES: int = 64 * 1024  # Only a diagnostic prefix o
 
 WEBHOOK_EVENT_SCAN_COMPLETED = "scan.completed"
 WEBHOOK_EVENT_VULNERABILITY_FOUND = "vulnerability.found"
+WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE = "vulnerability.fix_available"
 WEBHOOK_EVENT_ANALYSIS_FAILED = "analysis.failed"
 WEBHOOK_EVENT_SBOM_INGESTED = "sbom.ingested"
 WEBHOOK_EVENT_CRYPTO_ASSET_INGESTED = "crypto_asset.ingested"
@@ -715,12 +718,14 @@ WEBHOOK_EVENT_COMPLIANCE_REPORT_GENERATED = "compliance_report.generated"
 WEBHOOK_EVENT_ALIASES: dict[str, str] = {
     "scan_completed": WEBHOOK_EVENT_SCAN_COMPLETED,
     "vulnerability_found": WEBHOOK_EVENT_VULNERABILITY_FOUND,
+    "vulnerability_fix_available": WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE,
     "analysis_failed": WEBHOOK_EVENT_ANALYSIS_FAILED,
 }
 
 WEBHOOK_VALID_EVENTS = [
     WEBHOOK_EVENT_SCAN_COMPLETED,
     WEBHOOK_EVENT_VULNERABILITY_FOUND,
+    WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE,
     WEBHOOK_EVENT_ANALYSIS_FAILED,
     WEBHOOK_EVENT_SBOM_INGESTED,
     WEBHOOK_EVENT_CRYPTO_ASSET_INGESTED,

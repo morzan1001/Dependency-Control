@@ -58,7 +58,7 @@ describe("WebhookManager", () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
-    expect(within(screen.getByRole("group", { name: "Events" })).getAllByRole("checkbox")).toHaveLength(8);
+    expect(within(screen.getByRole("group", { name: "Events" })).getAllByRole("checkbox")).toHaveLength(9);
   });
 
   it("describes the webhook dialog under its title, like the team dialog", () => {

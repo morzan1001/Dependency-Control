@@ -44,6 +44,11 @@ class VulnerabilityFoundPayload(BaseWebhookPayload):
     vulnerabilities: VulnerabilityInfo
 
 
+class FixAvailablePayload(BaseWebhookPayload):
+    fix_available_count: int
+    fix_available: list[dict[str, Any]]
+
+
 class AnalysisFailedPayload(BaseWebhookPayload):
     error: str
 

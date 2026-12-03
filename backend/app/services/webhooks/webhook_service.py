@@ -21,6 +21,7 @@ from app.core.constants import (
     WEBHOOK_EVENT_CRYPTO_POLICY_CHANGED,
     WEBHOOK_EVENT_LICENSE_POLICY_CHANGED,
     WEBHOOK_EVENT_SCAN_COMPLETED,
+    WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE,
     WEBHOOK_EVENT_VULNERABILITY_FOUND,
     WEBHOOK_HEADER_CONTENT_TYPE,
     WEBHOOK_HEADER_DELIVERY,
@@ -45,6 +46,7 @@ from app.services.webhooks.messages import event_summary
 from app.services.webhooks.slack_formatter import build_slack_message, build_slack_test_message
 from app.services.webhooks.teams_formatter import TeamsFormatter
 from app.services.webhooks.types import (
+    FixAvailablePayload,
     AnalysisFailedPayload,
     BaseWebhookPayload,
     ProjectPayload,
@@ -463,6 +465,36 @@ class WebhookService:
             team_ids=team_ids,
             context="vulnerability.found",
             webhook_filter=webhook_filter,
+        )
+
+    async def trigger_fix_available(
+        self,
+        db: AsyncIOMotorDatabase,
+        scan_id: str,
+        project_id: str,
+        project_name: str,
+        fixable: list[dict[str, Any]],
+        *,
+        team_ids: Sequence[str] | None = None,
+    ) -> None:
+        base_payload = self._build_base_payload(
+            event_type=WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE,
+            scan_id=scan_id,
+            project_id=project_id,
+            project_name=project_name,
+        )
+        payload: FixAvailablePayload = {
+            **base_payload,
+            "fix_available_count": len(fixable),
+            "fix_available": fixable,
+        }
+        await self.safe_trigger_webhooks(
+            db,
+            WEBHOOK_EVENT_VULNERABILITY_FIX_AVAILABLE,
+            payload,
+            project_id,
+            team_ids=team_ids,
+            context="vulnerability.fix_available",
         )
 
     async def trigger_analysis_failed(
