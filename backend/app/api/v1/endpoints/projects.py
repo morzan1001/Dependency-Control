@@ -61,6 +61,7 @@ from app.api.v1.helpers.sorting import (
 )
 from app.api.v1.helpers.teams import team_refs
 from app.core.constants import (
+    EPSS_HIGH_THRESHOLD,
     MAX_PROJECT_TEAMS,
     PROJECT_ROLE_ADMIN,
     PROJECT_ROLE_EDITOR,
@@ -988,6 +989,7 @@ def _build_scan_findings_match(
     hide_info: bool | None = None,
     waived: bool | None = None,
     hide_historical_secrets: bool | None = None,
+    priority: str | None = None,
 ) -> dict[str, Any]:
     query: dict[str, Any] = {"scan_id": scan_id}
 
@@ -1008,6 +1010,16 @@ def _build_scan_findings_match(
         query["severity"] = {"$ne": "INFO"}
     if license_category:
         query["details.category"] = license_category
+    if priority == "kev":
+        query.setdefault("type", "vulnerability")
+        query["details.in_kev"] = True
+    elif priority == "actionable":
+        # Mirrors is_actionable_vulnerability: exploitable (KEV or high EPSS) and not ruled out by reachability.
+        query.setdefault("type", "vulnerability")
+        query["reachable"] = {"$ne": False}
+        query.setdefault("$and", []).append(
+            {"$or": [{"details.in_kev": True}, {"details.epss_score": {"$gte": EPSS_HIGH_THRESHOLD}}]}
+        )
     if waived is not None:
         query["waived"] = waived
     if hide_historical_secrets:
@@ -1174,6 +1186,7 @@ async def read_scan_findings(
     waived: bool | None = None,
     direct_only: bool | None = None,
     hide_historical_secrets: bool | None = None,
+    priority: Annotated[str | None, Query(pattern="^(actionable|kev)$")] = None,
 ) -> dict[str, Any]:
     """Get paginated findings for a scan."""
     await _require_scan_access(scan_id, current_user, db)
@@ -1188,6 +1201,7 @@ async def read_scan_findings(
         hide_info=hide_info,
         waived=waived,
         hide_historical_secrets=hide_historical_secrets,
+        priority=priority,
     )
     pipeline = _build_scan_findings_pipeline(
         query,

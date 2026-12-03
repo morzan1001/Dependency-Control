@@ -127,3 +127,30 @@ class TestScanFindingsDirectOnly:
     def test_default_keeps_transitive_findings(self):
         pipeline = self._pipeline(False)
         assert not any(st.get("$match", {}).get("direct") == {"$ne": False} for st in pipeline)
+
+
+class TestPriorityFilter:
+    def test_priority_kev_matches_in_kev_vulnerabilities(self):
+        match = _build_scan_findings_match("scan-1", priority="kev")
+        assert match["details.in_kev"] is True
+        assert match["type"] == "vulnerability"
+
+    def test_priority_actionable_requires_exploitable_and_not_unreachable(self):
+        match = _build_scan_findings_match("scan-1", priority="actionable")
+        assert match["type"] == "vulnerability"
+        assert match["reachable"] == {"$ne": False}
+        assert {"$or": [{"details.in_kev": True}, {"details.epss_score": {"$gte": 0.1}}]} in match["$and"]
+
+    def test_priority_actionable_combines_with_severity(self):
+        match = _build_scan_findings_match("scan-1", priority="actionable", severity="critical")
+        assert match["severity"] == "CRITICAL"
+        assert match["reachable"] == {"$ne": False}
+
+    def test_priority_actionable_and_search_coexist(self):
+        match = _build_scan_findings_match("scan-1", priority="actionable", search="log4j")
+        assert "$or" in match  # search
+        assert any("$or" in clause for clause in match["$and"])  # exploitable
+
+    def test_no_priority_leaves_no_priority_clauses(self):
+        match = _build_scan_findings_match("scan-1")
+        assert "details.in_kev" not in match and "$and" not in match
