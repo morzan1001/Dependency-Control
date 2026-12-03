@@ -27,7 +27,7 @@ from app.api.v1.helpers.teams import (
     visible_teams_filter,
 )
 from app.api.v1.helpers.vcs_instances import get_or_404, refused_listing
-from app.core.constants import TEAM_ROLE_ADMIN, team_source
+from app.core.constants import TEAM_ROLE_ADMIN, TEAM_SOURCE_GITHUB, team_binding_key, team_member_source, team_source
 from app.core.log_utils import sanitize_for_log
 from app.core.permissions import Permissions
 from app.models.team import GitHubTeamBinding, GitLabGroupBinding, Team, TeamMember, binding_of
@@ -248,7 +248,11 @@ async def set_team_binding(
     await _reject_taken_binding(team_repo, team_id, binding)
 
     try:
-        await team_repo.replace_binding_for_instance(team_id, binding.model_dump())
+        if isinstance(binding, GitHubTeamBinding):
+            # Additive: a team may hold several GitHub bindings on one instance (different teams/orgs).
+            await team_repo.add_github_binding(team_id, binding.model_dump())
+        else:
+            await team_repo.replace_binding_for_instance(team_id, binding.model_dump())
     except DuplicateKeyError as exc:
         # The unique index caught a binding written between the check above and this write.
         raise HTTPException(
@@ -294,6 +298,32 @@ async def clear_team_binding(
     return await fetch_and_enrich_team(team_id, db)
 
 
+@router.delete("/{team_id}/bindings/{instance_id}/{external_id}", responses=RESP_AUTH_404)
+async def clear_team_github_binding(
+    team_id: str,
+    instance_id: str,
+    external_id: int,
+    current_user: deps.SystemManagerDep,
+    db: DatabaseDep,
+) -> TeamResponse:
+    """Remove one GitHub binding of a team and the members it synced; the team keeps its other bindings and projects."""
+    team_repo = TeamRepository(db)
+    if not await team_repo.get_raw_by_id(team_id):
+        raise HTTPException(status_code=404, detail=_MSG_TEAM_NOT_FOUND)
+
+    key = team_binding_key(TEAM_SOURCE_GITHUB, instance_id, external_id)
+    if not await team_repo.remove_binding_by_key(team_id, key, team_member_source(TEAM_SOURCE_GITHUB, instance_id, external_id)):
+        raise HTTPException(status_code=404, detail=f"This team holds no GitHub binding {key}")
+
+    logger.info(
+        "GitHub binding %s removed from team %s by %s",
+        sanitize_for_log(key),
+        sanitize_for_log(team_id),
+        current_user.username,
+    )
+    return await fetch_and_enrich_team(team_id, db)
+
+
 @router.post("/{team_id}/members", responses=RESP_AUTH_400_404)
 async def add_team_member(
     team_id: str,
@@ -324,7 +354,10 @@ async def _ensure_hand_editable_member(team: Team, user_id: str, db: AsyncIOMoto
     member = next((m for m in team.members if m.user_id == user_id), None)
     if member is None:
         raise HTTPException(status_code=404, detail="User not in team")
-    binding = next((b for b in team.bindings if team_source(b.provider, b.instance_id) == member.source), None)
+    binding = next(
+        (b for b in team.bindings if team_member_source(b.provider, b.instance_id, b.external_id) == member.source),
+        None,
+    )
     if binding is not None and await syncing_sources([(binding.provider, binding.instance_id)], db):
         raise HTTPException(
             status_code=409,

@@ -206,6 +206,14 @@ def team_binding_key(provider: str, instance_id: str, external_id: int) -> str:
     return f"{provider}{TEAM_SOURCE_SEPARATOR}{instance_id}{TEAM_SOURCE_SEPARATOR}{external_id}"
 
 
+def team_member_source(provider: str, instance_id: str, external_id: int) -> str:
+    """Provenance stamped on a synced member. GitHub is binding-scoped (a team may hold several bindings on one
+    instance, each owning its own members); GitLab stays instance-scoped (one binding per instance)."""
+    if provider == TEAM_SOURCE_GITHUB:
+        return team_binding_key(provider, instance_id, external_id)
+    return team_source(provider, instance_id)
+
+
 POLICY_COMMENT_MAX_LENGTH = 1000
 POLICY_CHANGE_SUMMARY_MAX_LENGTH = 200
 

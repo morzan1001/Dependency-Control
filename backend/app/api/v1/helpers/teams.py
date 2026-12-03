@@ -11,6 +11,7 @@ from app.core.constants import (
     TEAM_ROLES,
     TEAM_SOURCE_GITHUB,
     TEAM_SOURCE_GITLAB,
+    team_member_source,
     team_source,
 )
 from app.core.permissions import Permissions, has_permission
@@ -93,10 +94,15 @@ async def syncing_sources(bound: Iterable[tuple[str, str]], db: AsyncIOMotorData
 
 
 async def mark_sync_owned_members(teams: list[dict[str, Any]], db: AsyncIOMotorDatabase) -> None:
-    bound = {team["_id"]: {(b["provider"], b["instance_id"]) for b in team.get("bindings") or []} for team in teams}
-    syncing = await syncing_sources(set().union(*bound.values()), db)
+    bound = {team["_id"]: team.get("bindings") or [] for team in teams}
+    pairs = {(b["provider"], b["instance_id"]) for bindings in bound.values() for b in bindings}
+    syncing = await syncing_sources(pairs, db)
     for team in teams:
-        owned = syncing & {team_source(provider, instance_id) for provider, instance_id in bound[team["_id"]]}
+        owned = {
+            team_member_source(b["provider"], b["instance_id"], b["external_id"])
+            for b in bound[team["_id"]]
+            if team_source(b["provider"], b["instance_id"]) in syncing
+        }
         for member in team.get("members", []):
             member["sync_owned"] = member.get("source") in owned
 

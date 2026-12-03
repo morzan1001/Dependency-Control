@@ -247,13 +247,13 @@ class TestOneBindingPerInstance:
 
         assert sorted(binding["key"] for binding in _bindings(db)) == ["github:gh-1:4711", "gitlab:gl-1:77"]
 
-    def test_rebinding_the_same_instance_replaces_the_entry_rather_than_adding_one(self):
-        """The multikey index cannot refuse a duplicate inside one document, so the write must replace the entry."""
+    def test_binding_a_second_github_team_on_one_instance_adds_rather_than_replaces(self):
+        """A team may hold several GitHub bindings on one instance, so a new team number is added, not replaced."""
         db = _db(_team("team-1", "Payments Guild", _github_binding(external_id=900, slug="cards")))
 
         _run_bind(db)
 
-        assert _bindings(db) == [_github_binding(org="Acme")]
+        assert sorted(b["key"] for b in _bindings(db)) == ["github:gh-1:4711", "github:gh-1:900"]
 
     def test_rebinding_a_team_to_the_binding_it_already_holds_refreshes_the_slug(self):
         db = _db(_team("team-1", "Payments Guild", _github_binding(slug="pay-old")))
@@ -306,7 +306,7 @@ class TestBindingUniqueness:
         team_repo = MagicMock()
         team_repo.get_raw_by_id = AsyncMock(return_value=_team())
         team_repo.get_raw_by_binding_key = AsyncMock(return_value=None)
-        team_repo.replace_binding_for_instance = AsyncMock(side_effect=DuplicateKeyError("E11000 duplicate key"))
+        team_repo.add_github_binding = AsyncMock(side_effect=DuplicateKeyError("E11000 duplicate key"))
         instance_repo = MagicMock()
         instance_repo.get_by_id = AsyncMock(return_value=make_github_instance(id="gh-1", access_token="ghp-secret"))
         service = MagicMock()
@@ -412,3 +412,41 @@ class TestBindingIsGatedOnSystemManage:
     )
     def test_both_binding_routes_demand_system_manage(self, path, method):
         assert self._required_permissions(path, method) == [[Permissions.SYSTEM_MANAGE]]
+
+
+class TestClearGithubBinding:
+    def _run(self, db, instance_id="gh-1", external_id=4711, team_id="team-1"):
+        from app.api.v1.endpoints.teams import clear_team_github_binding
+
+        return asyncio.run(
+            clear_team_github_binding(
+                team_id=team_id,
+                instance_id=instance_id,
+                external_id=external_id,
+                current_user=MagicMock(username="admin"),
+                db=db,
+            )
+        )
+
+    def test_removing_one_github_binding_leaves_the_other_on_the_same_instance(self):
+        db = _db(
+            _team(
+                "team-1",
+                "Sparks",
+                _github_binding(external_id=4711, slug="ecom"),
+                _github_binding(external_id=12, slug="content"),
+            )
+        )
+
+        response = self._run(db, external_id=4711)
+
+        assert [b["key"] for b in _bindings(db)] == ["github:gh-1:12"]
+        assert [b.key for b in response.bindings] == ["github:gh-1:12"]
+
+    def test_removing_a_github_binding_the_team_lacks_is_not_found(self):
+        db = _db(_team("team-1", "Sparks", _github_binding(external_id=4711, slug="ecom")))
+
+        with pytest.raises(HTTPException) as excinfo:
+            self._run(db, external_id=9999)
+
+        assert excinfo.value.status_code == 404

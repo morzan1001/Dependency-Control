@@ -175,10 +175,6 @@ class GitHubService(GitProviderService[GitHubInstance, GitHubOIDCPayload]):
     provider = "GitHub"
     _cache_prefix = "github:gh_instance"
     team_provider = TEAM_SOURCE_GITHUB
-
-    def member_entry_source(self, external_id: int) -> str:
-        """Binding-scoped, so two GitHub teams bound on one instance do not retire each other's members."""
-        return f"{self.member_source}:{external_id}"
     _email_field = "email"
     _email_cache_ttl = GITHUB_USER_EMAIL_CACHE_TTL
     _oidc_payload = GitHubOIDCPayload

@@ -10,7 +10,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.core.cache import cache_service
-from app.core.constants import TEAM_ROLE_ADMIN, team_binding_key, team_source
+from app.core.constants import TEAM_ROLE_ADMIN, team_binding_key, team_member_source, team_source
 from app.core.http_utils import InstrumentedAsyncClient
 from app.core.log_utils import sanitize_for_log
 from app.models.github_instance import GitHubInstance
@@ -331,9 +331,8 @@ class GitProviderService[InstanceT: GitHubInstance | GitLabInstance, PayloadT: B
         return team_source(self.team_provider, self.instance_id)
 
     def member_entry_source(self, external_id: int) -> str:
-        """Provenance stamped on a team member. Instance-scoped by default; overridden where a team may hold
-        several bindings on one instance, so each binding owns its own members."""
-        return self.member_source
+        """Provenance stamped on a team member; binding-scoped for GitHub, instance-scoped for GitLab."""
+        return team_member_source(self.team_provider, self.instance_id, external_id)
 
     def _team_members(self, resolved: Iterable[tuple[str, str]]) -> list[TeamMember]:
         members: dict[str, TeamMember] = {}
