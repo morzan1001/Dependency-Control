@@ -117,10 +117,12 @@ _SLIMMED_ADVISORY_FIELDS = frozenset({"description", "references", "details"})
 # What an alert shows of a finding; the advisory text can reach hundreds of MB on a large scan.
 _ANNOUNCED_ADVISORY_FIELDS = ("id", "aliases", "resolved_cve", "severity", "waived", "epss_score", "kev_due_date")
 _ANNOUNCED_FINDING_PROJECTION = {
-    **dict.fromkeys(("type", "component", "version"), 1),
+    **dict.fromkeys(("type", "component", "version", "severity", "reachable"), 1),
+    # Finding-level rollup + per-advisory fix, so notification filters and fix-available detection work.
+    **dict.fromkeys(("details.in_kev", "details.epss_score"), 1),
     **{
         f"details.vulnerabilities.{field}": 1
-        for field in (*_ANNOUNCED_ADVISORY_FIELDS, DETAILS_KEY_IN_KEV, DETAILS_KEY_KEV_RANSOMWARE)
+        for field in (*_ANNOUNCED_ADVISORY_FIELDS, "fixed_version", DETAILS_KEY_IN_KEV, DETAILS_KEY_KEV_RANSOMWARE)
     },
 }
 
