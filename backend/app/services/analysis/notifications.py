@@ -7,14 +7,13 @@ from pymongo import ReturnDocument
 
 from app.core.config import scan_link
 from app.core.constants import (
-    NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE,
-    SCAN_STATUS_COMPLETED,
-    SCAN_STATUS_COMPLETED_WITH_ERRORS,
     DETAILS_KEY_IN_KEV,
     DETAILS_KEY_KEV_RANSOMWARE,
     NOTIFICATION_EVENT_ANALYSIS_COMPLETED,
     NOTIFICATION_EVENT_ANALYSIS_FAILED,
+    NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE,
     NOTIFICATION_EVENT_VULNERABILITY_FOUND,
+    SCAN_STATUS_COMPLETED,
     SCAN_STATUS_COMPLETED_WITH_ERRORS,
     ScanStatus,
     get_severity_value,
@@ -26,10 +25,9 @@ from app.models.stats import Stats
 from app.repositories.system_settings import SystemSettingsRepository
 from app.schemas.notification import PRIORITY_VULNS_LABEL, AlertVulnerability
 from app.services.analysis.registry import POST_PROCESSOR_ANALYZERS
-from app.services.analytics.findings_delta import finding_identity_key
-from app.services.recommendation.common import live_advisories, live_fixed_version
 from app.services.analysis.runner import AnalyzerOutcome
 from app.services.analysis.types import Database
+from app.services.analytics.findings_delta import FINDING_IDENTITY_PROJECTION, finding_identity_key
 from app.services.notifications import notification_service
 from app.services.notifications.mattermost_formatter import (
     build_analysis_completed_props as mm_analysis_props,
@@ -44,7 +42,7 @@ from app.services.notifications.templates import (
     get_analysis_completed_template,
     get_vulnerability_found_template,
 )
-from app.services.recommendation.common import live_advisories
+from app.services.recommendation.common import live_advisories, live_fixed_version
 from app.services.webhooks import webhook_service
 
 logger = logging.getLogger(__name__)
@@ -74,6 +72,16 @@ def _is_priority(vuln: AlertVulnerability) -> bool:
     return vuln.severity in ("CRITICAL", "HIGH") or vuln.in_kev or _is_high_epss(vuln)
 
 
+_FIX_AVAILABLE_PROJECTION: dict[str, int] = {
+    **FINDING_IDENTITY_PROJECTION,
+    "severity": 1,
+    "details.vulnerabilities.severity": 1,
+    "details.vulnerabilities.fixed_version": 1,
+    "details.vulnerabilities.resolved_cve": 1,
+    "details.vulnerabilities.aliases": 1,
+}
+
+
 async def _previous_scan_vuln_findings(db: Database, scan_id: str, project: Project) -> list[dict[str, Any]] | None:
     """The previous completed scan's vulnerability findings on the same branch; None when there is no predecessor."""
     current = await db.scans.find_one({"_id": scan_id}, {"branch": 1, "created_at": 1})
@@ -91,7 +99,9 @@ async def _previous_scan_vuln_findings(db: Database, scan_id: str, project: Proj
     )
     if not previous:
         return None
-    return await db.findings.find({"scan_id": previous["_id"], "type": "vulnerability"}).to_list(None)
+    return await db.findings.find(
+        {"scan_id": previous["_id"], "type": "vulnerability"}, _FIX_AVAILABLE_PROJECTION
+    ).to_list(None)
 
 
 def _fixable_summary(finding: dict[str, Any]) -> dict[str, Any]:
@@ -107,7 +117,7 @@ def _fixable_summary(finding: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _announce_fix_available(
-    db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]], link: str
+    db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]]
 ) -> None:
     """Alert when a vulnerability gained a fix the previous scan on this branch did not have."""
     try:
@@ -304,7 +314,7 @@ async def send_scan_notifications(
             team_ids=project.team_ids,
         )
 
-    await _announce_fix_available(db, scan_id, project, findings, link)
+    await _announce_fix_available(db, scan_id, project, findings)
 
     try:
         vulnerability_findings = [f for f in findings if f["type"] == "vulnerability"]

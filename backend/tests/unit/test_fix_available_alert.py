@@ -40,7 +40,7 @@ async def _run_announce(db):
     project = Project(id="proj", name="Proj", team_ids=["t1"])
     current = [_vuln_doc("scan-2", "CVE-1", "pkg-a", "1.2.3", "f-cur")]
     with patch.object(webhook_service, "trigger_fix_available", new=AsyncMock()) as trig:
-        await notifications._announce_fix_available(db, "scan-2", project, current, "http://link")
+        await notifications._announce_fix_available(db, "scan-2", project, current)
         return trig
 
 

@@ -16,6 +16,8 @@ const threatIntel = {
 function makeStats(prioritized: {
   total: number;
   actionable_total?: number;
+  actionable_critical?: number;
+  actionable_high?: number;
   deprioritized_count: number;
 }) {
   return {
@@ -130,6 +132,7 @@ describe("ThreatIntelligenceDashboard deep links", () => {
     expect(screen.getByRole("link", { name: /Action Required/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable&severity=CRITICAL");
     expect(screen.getByRole("link", { name: /High Priority/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable&severity=HIGH");
     expect(screen.getByRole("link", { name: /Total Actionable/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=actionable");
+    expect(screen.getByRole("link", { name: /KEV findings/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=kev");
   });
 
   it("renders plain tiles without ids (no router needed)", () => {

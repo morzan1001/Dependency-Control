@@ -46,9 +46,9 @@ from app.services.webhooks.messages import event_summary
 from app.services.webhooks.slack_formatter import build_slack_message, build_slack_test_message
 from app.services.webhooks.teams_formatter import TeamsFormatter
 from app.services.webhooks.types import (
-    FixAvailablePayload,
     AnalysisFailedPayload,
     BaseWebhookPayload,
+    FixAvailablePayload,
     ProjectPayload,
     ScanCompletedPayload,
     ScanPayload,

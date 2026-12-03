@@ -28,17 +28,23 @@ interface Props {
   scanId?: string
 }
 
-function CountRow({ icon: Icon, iconClass, label, count, variant = 'secondary', className }: Readonly<{
-  icon: LucideIcon; iconClass: string; label: string; count: ReactNode; variant?: BadgeProps['variant']; className?: string
+function CountRow({ icon: Icon, iconClass, label, count, variant = 'secondary', className, to }: Readonly<{
+  icon: LucideIcon; iconClass: string; label: string; count: ReactNode; variant?: BadgeProps['variant']; className?: string; to?: string
 }>) {
-  return (
-    <div className="flex items-center justify-between">
+  const body = (
+    <>
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 ${iconClass}`} />
         <span className="text-sm">{label}</span>
       </div>
       <Badge variant={variant} className={className}>{count}</Badge>
-    </div>
+    </>
+  )
+  const rowClass = "flex items-center justify-between"
+  return to ? (
+    <Link to={to} className={`${rowClass} hover:opacity-80`}>{body}</Link>
+  ) : (
+    <div className={rowClass}>{body}</div>
   )
 }
 
@@ -189,6 +195,7 @@ export function ThreatIntelligenceDashboard({ stats, className, projectId, scanI
               <CountRow
                 icon={AlertCircle} iconClass="text-severity-critical" label="KEV findings (actively exploited)"
                 count={threatIntel.kev_count} variant={threatIntel.kev_count > 0 ? 'destructive' : 'secondary'}
+                to={findingsLink('priority=kev')}
               />
               {threatIntel.kev_ransomware_count > 0 && (
                 <CountRow
