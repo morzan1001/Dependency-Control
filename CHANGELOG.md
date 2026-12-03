@@ -1,3 +1,15 @@
+# Release 1.9.67
+
+## 🚀 Features
+
+- feat(notifications): finding-view filter core + announce-projection fix (repairs fix-available) (#0)
+
+## 📦 Build & CI
+
+- chore(release): 1.9.67 — notification criticality filters + enrichment/prioritized deep-links (#0)
+
+
+
 # Release 1.9.66
 
 ## 🚀 Features
