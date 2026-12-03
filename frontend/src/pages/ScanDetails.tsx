@@ -35,6 +35,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 // Pretty-printing a larger file into the DOM stalls the tab, so those stay download-only.
 const PREVIEW_MAX_BYTES = 2 * 1024 * 1024
 
+const PRIORITY_FILTER_LABELS: Record<string, string> = { actionable: 'Actionable', kev: 'KEV', deprioritized: 'Deprioritized' }
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
+
 interface FindingTab {
   readonly value: string
   readonly label: string
@@ -189,6 +192,9 @@ export default function ScanDetails() {
   const namedSbomSource = searchParams.has('sbomSource');
   const severityFilter = searchParams.get('severity') || undefined;
   const priorityFilter = searchParams.get('priority') || undefined;
+  const maturityFilter = searchParams.get('maturity') || undefined;
+  const epssFilter = searchParams.get('epss') || undefined;
+  const showWaived = searchParams.get('waived') === 'all';
 
   const [complianceLicenseCategory, setComplianceLicenseCategory] = useState<string | undefined>(undefined);
   const [directOnly, setDirectOnly] = useState(false);
@@ -468,6 +474,26 @@ export default function ScanDetails() {
                             Severity: {severityFilter} <X className="h-3 w-3" />
                         </Button>
                     )}
+                    {priorityFilter && activeTab === 'overview' && (
+                        <Button variant="secondary" size="sm" onClick={() => setParam('priority', null)} className="gap-1">
+                            {PRIORITY_FILTER_LABELS[priorityFilter] ?? priorityFilter} <X className="h-3 w-3" />
+                        </Button>
+                    )}
+                    {maturityFilter && activeTab === 'overview' && (
+                        <Button variant="secondary" size="sm" onClick={() => setParam('maturity', null)} className="gap-1">
+                            Maturity: {capitalize(maturityFilter)} <X className="h-3 w-3" />
+                        </Button>
+                    )}
+                    {epssFilter && activeTab === 'overview' && (
+                        <Button variant="secondary" size="sm" onClick={() => setParam('epss', null)} className="gap-1">
+                            EPSS: {capitalize(epssFilter)} <X className="h-3 w-3" />
+                        </Button>
+                    )}
+                    {showWaived && activeTab === 'overview' && (
+                        <Button variant="secondary" size="sm" onClick={() => setParam('waived', null)} className="gap-1">
+                            Including waived <X className="h-3 w-3" />
+                        </Button>
+                    )}
                     <div className="flex items-center space-x-2">
                         <Checkbox id="filter-direct-only" checked={directOnly} onCheckedChange={(c) => setDirectOnly(c === true)} />
                         <label htmlFor="filter-direct-only" className="text-sm cursor-pointer">Only direct dependencies</label>
@@ -521,6 +547,9 @@ export default function ScanDetails() {
                         category={tab.category}
                         severity={tab.value === 'overview' ? severityFilter : undefined}
                         priority={tab.value === 'overview' ? priorityFilter : undefined}
+                        maturity={tab.value === 'overview' ? maturityFilter : undefined}
+                        epss={tab.value === 'overview' ? epssFilter : undefined}
+                        waivedFilter={tab.value === 'overview' && showWaived ? 'all' : 'active'}
                         scanContext={scanContext}
                         stickyHeaderTop={0}
                         licenseCategory={licenseCategory}

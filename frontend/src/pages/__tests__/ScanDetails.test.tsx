@@ -220,6 +220,40 @@ describe('ScanDetails severity link', () => {
   })
 })
 
+describe('ScanDetails enrichment filters', () => {
+  beforeEach(() => {
+    mockUseScan.mockReturnValue({ data: scan('completed'), isLoading: false })
+  })
+
+  it('passes epss and shows a clearable chip', () => {
+    const router = renderPage(`${SCAN_PATH}?epss=high`)
+    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ epss: 'high' }))
+    fireEvent.click(screen.getByRole('button', { name: /EPSS: High/ }))
+    expect(new URLSearchParams(router.state.location.search).has('epss')).toBe(false)
+  })
+
+  it('passes maturity and shows a clearable chip', () => {
+    const router = renderPage(`${SCAN_PATH}?maturity=active`)
+    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ maturity: 'active' }))
+    fireEvent.click(screen.getByRole('button', { name: /Maturity: Active/ }))
+    expect(new URLSearchParams(router.state.location.search).has('maturity')).toBe(false)
+  })
+
+  it('passes priority=deprioritized and shows a clearable chip', () => {
+    const router = renderPage(`${SCAN_PATH}?priority=deprioritized`)
+    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ priority: 'deprioritized' }))
+    fireEvent.click(screen.getByRole('button', { name: /Deprioritized/ }))
+    expect(new URLSearchParams(router.state.location.search).has('priority')).toBe(false)
+  })
+
+  it('shows waived findings when waived=all and clears via the chip', () => {
+    const router = renderPage(`${SCAN_PATH}?epss=high&waived=all`)
+    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ waivedFilter: 'all' }))
+    fireEvent.click(screen.getByRole('button', { name: /Including waived/ }))
+    expect(new URLSearchParams(router.state.location.search).has('waived')).toBe(false)
+  })
+})
+
 describe('ScanDetails raw tab', () => {
   beforeEach(() => {
     mockUseScan.mockReturnValue({ data: scan('completed'), isLoading: false })
