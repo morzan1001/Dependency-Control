@@ -62,6 +62,7 @@ from app.api.v1.helpers.sorting import (
 from app.api.v1.helpers.teams import team_refs
 from app.core.constants import (
     EPSS_HIGH_THRESHOLD,
+    EPSS_MEDIUM_THRESHOLD,
     MAX_PROJECT_TEAMS,
     PROJECT_ROLE_ADMIN,
     PROJECT_ROLE_EDITOR,
@@ -978,6 +979,51 @@ async def download_analysis_result(
     return JSONResponse(row["result"], headers=attachment(filename))
 
 
+def _apply_threat_prioritization(
+    query: dict[str, Any], *, priority: str | None, maturity: str | None, epss: str | None
+) -> None:
+    """Vulnerability-only filters that mirror the risk-scoring buckets the enrichment views count."""
+    if priority:
+        query.setdefault("type", "vulnerability")
+    if priority == "kev":
+        query["details.in_kev"] = True
+    elif priority == "actionable":
+        # Mirrors is_actionable_vulnerability: exploitable (KEV or high EPSS) and not ruled out by reachability.
+        query["reachable"] = {"$ne": False}
+        query.setdefault("$and", []).append(
+            {"$or": [{"details.in_kev": True}, {"details.epss_score": {"$gte": EPSS_HIGH_THRESHOLD}}]}
+        )
+    elif priority == "deprioritized":
+        # Mirrors is_deprioritized_vulnerability: unreachable, or low-EPSS without KEV.
+        query.setdefault("$and", []).append(
+            {
+                "$or": [
+                    {"reachable": False},
+                    {
+                        "details.in_kev": {"$ne": True},
+                        "details.epss_score": {"$lt": EPSS_MEDIUM_THRESHOLD, "$exists": True},
+                    },
+                ]
+            }
+        )
+    if maturity == "unknown":
+        # The field is stored only when not "unknown", so absence counts as unknown; $and avoids clobbering a search $or.
+        query.setdefault("type", "vulnerability")
+        query.setdefault("$and", []).append(
+            {"$or": [{"details.exploit_maturity": {"$exists": False}}, {"details.exploit_maturity": "unknown"}]}
+        )
+    elif maturity:
+        query.setdefault("type", "vulnerability")
+        query["details.exploit_maturity"] = maturity
+    if epss:
+        query.setdefault("type", "vulnerability")
+        query["details.epss_score"] = {
+            "high": {"$gte": EPSS_HIGH_THRESHOLD},
+            "medium": {"$gte": EPSS_MEDIUM_THRESHOLD, "$lt": EPSS_HIGH_THRESHOLD},
+            "low": {"$lt": EPSS_MEDIUM_THRESHOLD},
+        }[epss]
+
+
 def _build_scan_findings_match(
     scan_id: str,
     *,
@@ -990,6 +1036,8 @@ def _build_scan_findings_match(
     waived: bool | None = None,
     hide_historical_secrets: bool | None = None,
     priority: str | None = None,
+    maturity: str | None = None,
+    epss: str | None = None,
 ) -> dict[str, Any]:
     query: dict[str, Any] = {"scan_id": scan_id}
 
@@ -1010,16 +1058,7 @@ def _build_scan_findings_match(
         query["severity"] = {"$ne": "INFO"}
     if license_category:
         query["details.category"] = license_category
-    if priority == "kev":
-        query.setdefault("type", "vulnerability")
-        query["details.in_kev"] = True
-    elif priority == "actionable":
-        # Mirrors is_actionable_vulnerability: exploitable (KEV or high EPSS) and not ruled out by reachability.
-        query.setdefault("type", "vulnerability")
-        query["reachable"] = {"$ne": False}
-        query.setdefault("$and", []).append(
-            {"$or": [{"details.in_kev": True}, {"details.epss_score": {"$gte": EPSS_HIGH_THRESHOLD}}]}
-        )
+    _apply_threat_prioritization(query, priority=priority, maturity=maturity, epss=epss)
     if waived is not None:
         query["waived"] = waived
     if hide_historical_secrets:
@@ -1186,7 +1225,9 @@ async def read_scan_findings(
     waived: bool | None = None,
     direct_only: bool | None = None,
     hide_historical_secrets: bool | None = None,
-    priority: Annotated[str | None, Query(pattern="^(actionable|kev)$")] = None,
+    priority: Annotated[str | None, Query(pattern="^(actionable|kev|deprioritized)$")] = None,
+    maturity: Annotated[str | None, Query(pattern="^(weaponized|active|high|medium|low|unknown)$")] = None,
+    epss: Annotated[str | None, Query(pattern="^(high|medium|low)$")] = None,
 ) -> dict[str, Any]:
     """Get paginated findings for a scan."""
     await _require_scan_access(scan_id, current_user, db)
@@ -1202,6 +1243,8 @@ async def read_scan_findings(
         waived=waived,
         hide_historical_secrets=hide_historical_secrets,
         priority=priority,
+        maturity=maturity,
+        epss=epss,
     )
     pipeline = _build_scan_findings_pipeline(
         query,
