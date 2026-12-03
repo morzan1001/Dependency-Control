@@ -26,6 +26,8 @@ _ONE_MAINTAINER = [{"login": "ada", "role": "admin"}]
 # The subset the service under test replaces: its own instance, and nothing else.
 _INSTANCE = "test-github-instance-id"
 _OWN = team_source(TEAM_SOURCE_GITHUB, _INSTANCE)
+_OWN_PAY = f"{_OWN}:4711"  # member source is binding-scoped (external_id)
+_OWN_PLAT = f"{_OWN}:100"
 
 # The organisation map, in the shape the walk leaves behind: repository full name -> holding teams.
 _HELD_BY_PLATFORM = {"acme/widgets": [100]}
@@ -276,7 +278,7 @@ class TestTeamMemberWrite:
         )
 
         assert "members" not in repo.update_with_binding.await_args.args[1]
-        assert _written_subset(repo) == MemberSubset(_OWN, [{"user_id": "u-gh", "role": "member", "source": _OWN}])
+        assert _written_subset(repo) == MemberSubset(_OWN_PAY, [{"user_id": "u-gh", "role": "member", "source": _OWN_PAY}])
 
     @pytest.mark.asyncio
     async def test_the_subset_the_write_names_is_this_instances_and_no_other(self):
@@ -292,7 +294,7 @@ class TestTeamMemberWrite:
 
         await service._refresh_team(repo, "acme", _HolderBinding(4711, "payments", team), team, [])
 
-        assert _written_subset(repo) == MemberSubset(_OWN, [])
+        assert _written_subset(repo) == MemberSubset(_OWN_PAY, [])
 
     @pytest.mark.asyncio
     async def test_the_team_keeps_the_name_its_owner_gave_it(self):
@@ -671,7 +673,7 @@ class TestSyncTeamFromGithub:
                 result = await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
         assert result == TeamSyncResult(["t-pay"])
-        assert _written_subset(team_repo) == MemberSubset(_OWN, [])
+        assert _written_subset(team_repo) == MemberSubset(_OWN_PAY, [])
 
     @pytest.mark.asyncio
     async def test_the_last_resolvable_member_leaving_takes_their_membership_with_them(self):
@@ -682,7 +684,7 @@ class TestSyncTeamFromGithub:
             with _public_email(service, None):
                 await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
-        assert _written_subset(team_repo) == MemberSubset(_OWN, [])
+        assert _written_subset(team_repo) == MemberSubset(_OWN_PAY, [])
 
     @pytest.mark.asyncio
     async def test_a_throttled_profile_read_leaves_the_stored_members_untouched(self, caplog):
@@ -714,7 +716,7 @@ class TestSyncTeamFromGithub:
                 result = await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
         assert result == TeamSyncResult(["t-pay"])
-        assert _written_subset(team_repo).members == [{"user_id": "u-1", "role": "admin", "source": _OWN}]
+        assert _written_subset(team_repo).members == [{"user_id": "u-1", "role": "admin", "source": _OWN_PAY}]
 
     @pytest.mark.asyncio
     async def test_a_team_nobody_is_left_in_still_empties_the_github_subset(self):
@@ -735,7 +737,7 @@ class TestSyncTeamFromGithub:
 
         assert result == TeamSyncResult(["t-pay"])
         # Empty, not absent: the subset is named, so the entries in it go and no others.
-        assert _written_subset(team_repo) == MemberSubset(_OWN, [])
+        assert _written_subset(team_repo) == MemberSubset(_OWN_PAY, [])
 
     @pytest.mark.asyncio
     async def test_the_subset_the_write_names_never_reaches_a_hand_added_member(self):
@@ -747,7 +749,7 @@ class TestSyncTeamFromGithub:
         with _sync_stubs(service, team_repo, access={"payments": True}):
             await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
-        assert _written_subset(team_repo) == MemberSubset(_OWN, [{"user_id": "u-1", "role": "admin", "source": _OWN}])
+        assert _written_subset(team_repo) == MemberSubset(_OWN_PAY, [{"user_id": "u-1", "role": "admin", "source": _OWN_PAY}])
 
     @pytest.mark.asyncio
     async def test_an_exception_is_swallowed_and_reports_nothing_determined(self):
@@ -957,7 +959,7 @@ class TestTeamCreation:
             await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
         assert stubs.members.await_args.args == ("acme", "platform", 100)
-        assert _written_subset(team_repo).members == [{"user_id": "u-1", "role": "admin", "source": _OWN}]
+        assert _written_subset(team_repo).members == [{"user_id": "u-1", "role": "admin", "source": _OWN_PLAT}]
 
 
 class TestAGroupNobodyBoundGetsATeamOfItsOwn:

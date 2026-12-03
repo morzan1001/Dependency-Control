@@ -327,7 +327,13 @@ class GitProviderService[InstanceT: GitHubInstance | GitLabInstance, PayloadT: B
 
     @property
     def member_source(self) -> str:
+        """Instance-scoped; the ingest tags project ownership with this (see deps.py)."""
         return team_source(self.team_provider, self.instance_id)
+
+    def member_entry_source(self, external_id: int) -> str:
+        """Provenance stamped on a team member. Instance-scoped by default; overridden where a team may hold
+        several bindings on one instance, so each binding owns its own members."""
+        return self.member_source
 
     def _team_members(self, resolved: Iterable[tuple[str, str]]) -> list[TeamMember]:
         members: dict[str, TeamMember] = {}
@@ -347,8 +353,9 @@ class GitProviderService[InstanceT: GitHubInstance | GitLabInstance, PayloadT: B
         team_members: list[TeamMember] | None,
     ) -> None:
         # Replaced server-side, not merged here: the snapshot is stale, and a member added meanwhile would be lost.
+        source = self.member_entry_source(external_id)
         subset = (
-            MemberSubset(self.member_source, [member.model_dump() for member in team_members])
+            MemberSubset(source, [{**member.model_dump(), "source": source} for member in team_members])
             if team_members is not None
             else None
         )
