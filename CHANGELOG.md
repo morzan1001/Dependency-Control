@@ -1,3 +1,22 @@
+# Release 1.9.66
+
+## 🚀 Features
+
+- feat(findings): filter scan findings by actionable/kev priority (#0)
+- feat(ui): deep-link prioritized dashboard tiles to the matching findings (#0)
+- feat(alerting): per-webhook option to alert only on actionable findings (#0)
+- feat(alerting): alert when a fix becomes available for a vulnerability (#0)
+
+## 🐛 Fixes
+
+- fix(review): lint/typecheck gates, RAM projection, drop dead param, wire KEV deep-link (#0)
+
+## 📦 Build & CI
+
+- chore(release): 1.9.66 — prioritized-view deep links and finer vulnerability alerting (#0)
+
+
+
 # Release 1.9.65
 
 ## 🚀 Features
