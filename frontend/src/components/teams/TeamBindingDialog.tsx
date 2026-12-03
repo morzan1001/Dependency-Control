@@ -100,7 +100,7 @@ function BoundInstance({
           className="h-6 text-xs ml-2"
           onClick={onRemove}
           disabled={isRemoving}
-          aria-label={`Remove the binding on ${instanceName}`}
+          aria-label={`Remove the binding on ${instanceName}: ${bindingSummary(binding)}`}
         >
           Remove
         </Button>
@@ -333,7 +333,7 @@ export function TeamBindingDialog({ team, isOpen, onClose }: Readonly<TeamBindin
           <div className="grid gap-4 border-b pb-4">
             {bindings.map((binding) => (
               <BoundInstance
-                key={binding.instance_id}
+                key={`${binding.instance_id}:${binding.external_id}`}
                 binding={binding}
                 instance={instanceById.get(binding.instance_id)}
                 note={bindingNote(binding)}

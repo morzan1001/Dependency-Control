@@ -236,7 +236,7 @@ describe("TeamBindingDialog", () => {
     expect(await screen.findByText(/this binding can only be removed/)).toBeInTheDocument();
     expect(screen.getByText("GitLab · gl-1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1: mo/edge (#77)" }));
 
     await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
   });
@@ -247,7 +247,7 @@ describe("TeamBindingDialog", () => {
 
     expect(await screen.findByText(/this binding can only be removed/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Corp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Corp: mo/edge (#77)" }));
 
     await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
 
@@ -258,9 +258,24 @@ describe("TeamBindingDialog", () => {
   it("removes one binding and leaves the others, because each instance stands alone", async () => {
     renderDialog(team([GITHUB_BINDING, GITLAB_BINDING]));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Remove the binding on GitHub.com" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the binding on GitHub.com: Acme/payments (#4711)" }));
 
     await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gh-1", 4711));
+    expect(clearBinding).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists a row per GitHub binding on one instance and removes the right one", async () => {
+    const ecom: TeamBinding = { provider: "github", instance_id: "gh-1", org: "Acme", slug: "ecom", external_id: 4711 };
+    const content: TeamBinding = { provider: "github", instance_id: "gh-1", org: "Acme", slug: "content", external_id: 12 };
+    renderDialog(team([ecom, content]));
+
+    await waitFor(() => expect(screen.getAllByText("GitHub · GitHub.com")).toHaveLength(2));
+    expect(screen.getByText("Acme/ecom (#4711)")).toBeInTheDocument();
+    expect(screen.getByText("Acme/content (#12)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitHub.com: Acme/content (#12)" }));
+
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gh-1", 12));
     expect(clearBinding).toHaveBeenCalledTimes(1);
   });
 
@@ -268,7 +283,7 @@ describe("TeamBindingDialog", () => {
     clearBinding.mockRejectedValue({ response: { data: { detail: "Team not found" } } });
     renderDialog(team([GITLAB_BINDING]));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Remove the binding on GitLab Corp" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the binding on GitLab Corp: mo/edge (#77)" }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Failed to remove binding", { description: "Team not found" }),
@@ -365,7 +380,7 @@ describe("TeamBindingDialog", () => {
     expect(screen.getByText(/Team sync is off on this instance/)).toBeInTheDocument();
     expect(screen.queryByText(WITHHELD_NOTE)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Legacy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Legacy: mo/attic (#5)" }));
 
     await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-2", undefined));
   });
@@ -430,7 +445,7 @@ describe("TeamBindingDialog", () => {
     expect(screen.queryByText(/this binding can only be removed/)).not.toBeInTheDocument();
     expect(screen.getByText("mo/edge (#77)")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1: mo/edge (#77)" }));
 
     await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
   });
