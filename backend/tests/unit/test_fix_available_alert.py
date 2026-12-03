@@ -21,7 +21,8 @@ async def test_trigger_fix_available_sends_payload():
     sent = []
 
     async def fake_send(db, webhook, payload, event_type):
-        sent.append((event_type, payload)); return True
+        sent.append((event_type, payload))
+        return True
 
     wh = Webhook(id="w", url="https://e.com/h", events=["vulnerability.fix_available"])
     with (

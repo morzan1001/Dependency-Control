@@ -18,7 +18,8 @@ async def _dispatch(webhooks, finding_views):
     sent = []
 
     async def fake_send(db, webhook, payload, event_type):
-        sent.append(webhook.id); return True
+        sent.append(webhook.id)
+        return True
 
     with (
         patch.object(webhook_service, "_get_webhooks_for_event", new=AsyncMock(return_value=webhooks)),
