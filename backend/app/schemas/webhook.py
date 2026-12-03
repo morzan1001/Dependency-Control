@@ -132,6 +132,7 @@ class WebhookCreate(BaseModel):
     events: WebhookEvents
     secret: str | None = None
     headers: WebhookHeaders | None = None
+    only_actionable: bool = False
     webhook_type: WebhookType | None = None
 
 
@@ -143,9 +144,10 @@ class WebhookUpdate(BaseModel):
     is_active: bool | None = None
     secret: str | None = None
     headers: WebhookHeaders | None = None
+    only_actionable: bool | None = None
     webhook_type: WebhookType | None = None
 
-    _not_null = field_validator("url", "events", "is_active", "webhook_type")(reject_null)
+    _not_null = field_validator("url", "events", "is_active", "only_actionable", "webhook_type")(reject_null)
 
 
 class WebhookResponse(BaseModel):
@@ -158,6 +160,7 @@ class WebhookResponse(BaseModel):
     events: list[str]
     headers: dict[str, str] | None = None
     is_active: bool
+    only_actionable: bool = False
     created_at: datetime
     last_triggered_at: datetime | None = None
     last_failure_at: datetime | None = None

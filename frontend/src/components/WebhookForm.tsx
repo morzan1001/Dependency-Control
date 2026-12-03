@@ -35,6 +35,7 @@ interface WebhookFormState {
   secret: string | null
   sendJson: boolean
   isActive: boolean
+  onlyActionable: boolean
 }
 
 const CREATE_LABELS = { title: "Add Webhook", description: "Create a new webhook to receive event notifications.", submit: "Create Webhook", pending: "Creating..." }
@@ -46,6 +47,7 @@ const EMPTY_FORM: WebhookFormState = {
   secret: "",
   sendJson: false,
   isActive: true,
+  onlyActionable: false,
 }
 
 function sendsJsonToTeams(webhook: Webhook): boolean {
@@ -59,6 +61,7 @@ function formFor(webhook: Webhook): WebhookFormState {
     events: webhook.events,
     sendJson: sendsJsonToTeams(webhook),
     isActive: webhook.is_active,
+    onlyActionable: webhook.only_actionable,
   }
 }
 
@@ -67,6 +70,7 @@ function createPayload(form: WebhookFormState): WebhookCreate {
     url: form.url,
     events: form.events,
     ...(form.secret ? { secret: form.secret } : {}),
+    ...(form.onlyActionable ? { only_actionable: true } : {}),
     // The JSON opt-out exists for Teams URLs only; a value left from an edited-away Teams URL must not stick.
     ...(form.sendJson && detectWebhookType(form.url) === "teams" ? { webhook_type: "generic" as const } : {}),
   }
@@ -81,6 +85,7 @@ function changedFields(webhook: Webhook, form: WebhookFormState): WebhookUpdate 
   }
   if (form.secret !== "") changes.secret = form.secret
   if (form.isActive !== webhook.is_active) changes.is_active = form.isActive
+  if (form.onlyActionable !== webhook.only_actionable) changes.only_actionable = form.onlyActionable
   // The server detects the type of a new URL sent without one, so only the Teams opt-out and a type set over the API need naming.
   const mustNameType = urlChanged ? form.sendJson : form.sendJson !== sendsJsonToTeams(webhook)
   const newType = detectWebhookType(form.url)
@@ -200,6 +205,18 @@ export function WebhookForm(props: WebhookFormProps) {
               </div>
             ))}
           </div>
+        </div>
+        <div className="flex items-start space-x-2">
+          <Checkbox
+            id="webhook-only-actionable"
+            checked={form.onlyActionable}
+            onCheckedChange={onlyActionable => patchForm({ onlyActionable: Boolean(onlyActionable) })}
+            className="mt-0.5"
+          />
+          <Label htmlFor="webhook-only-actionable" className="text-xs font-normal text-muted-foreground">
+            Only alert on actionable findings (in CISA KEV or high EPSS, not ruled out by reachability).
+            Vulnerability alerts without an actionable finding are skipped for this webhook.
+          </Label>
         </div>
       </div>
       <DialogFooter>

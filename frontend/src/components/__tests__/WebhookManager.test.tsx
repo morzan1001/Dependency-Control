@@ -111,6 +111,21 @@ describe("WebhookManager", () => {
     expect(onCreate.mock.calls[0][0].webhook_type).toBe(expected);
   });
 
+  it("sends only_actionable when the actionable-only checkbox is ticked", async () => {
+    const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
+    render(
+      <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
+    fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
+    fireEvent.click(screen.getByLabelText(/Only alert on actionable findings/i));
+    fireEvent.click(screen.getByLabelText(/Scan completed/i));
+    fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0].only_actionable).toBe(true);
+  });
+
   it("keeps a create draft across closing and reopening the dialog", () => {
     render(<WebhookManager webhooks={[]} isLoading={false} onCreate={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));

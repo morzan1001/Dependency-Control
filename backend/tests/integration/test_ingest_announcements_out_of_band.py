@@ -77,7 +77,7 @@ async def test_ingest_responds_while_its_webhook_and_notification_hang(path, pay
     release = asyncio.Event()
     announced: list[str] = []
 
-    async def hanging_webhook(db, event_type, payload, project_id=None, *, team_ids=None):
+    async def hanging_webhook(db, event_type, payload, project_id=None, *, team_ids=None, webhook_filter=None):
         announced.append(event_type)
         await release.wait()
 

@@ -36,6 +36,7 @@ class VulnerabilityInfo(TypedDict):
     kev: int
     high_epss: int
     priority: int
+    actionable: int
     top: list[dict[str, Any]]
 
 

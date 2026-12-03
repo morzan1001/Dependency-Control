@@ -299,6 +299,7 @@ async def send_scan_notifications(
             high_epss_count=len(high_epss_vulns),
             priority_count=len(priority_vulns),
             top_vulnerabilities=[v.model_dump() for v in top_vulns],
+            actionable_count=stats.prioritized.actionable_total if stats.prioritized else 0,
             team_ids=project.team_ids,
         )
 

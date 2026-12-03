@@ -7,6 +7,7 @@ export interface Webhook {
   url: string;
   events: string[];
   is_active: boolean;
+  only_actionable: boolean;
   created_at: string;
   last_triggered_at?: string;
   last_failure_at?: string;
@@ -18,6 +19,7 @@ export interface WebhookCreate {
   url: string;
   events: string[];
   secret?: string;
+  only_actionable?: boolean;
   webhook_type?: WebhookType;
 }
 
@@ -26,6 +28,7 @@ export interface WebhookUpdate {
   url?: string;
   events?: string[];
   is_active?: boolean;
+  only_actionable?: boolean;
   secret?: string | null;
   webhook_type?: WebhookType;
 }

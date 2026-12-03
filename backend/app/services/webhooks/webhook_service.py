@@ -7,7 +7,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -324,10 +324,16 @@ class WebhookService:
         *,
         team_ids: Sequence[str] | None = None,
         context: str = "webhook",
+        webhook_filter: Callable[[Webhook], bool] | None = None,
     ) -> None:
         try:
             await self.trigger_webhooks(
-                db, event_type=event_type, payload=payload, project_id=project_id, team_ids=team_ids
+                db,
+                event_type=event_type,
+                payload=payload,
+                project_id=project_id,
+                team_ids=team_ids,
+                webhook_filter=webhook_filter,
             )
         except Exception:
             logger.exception(
@@ -344,9 +350,12 @@ class WebhookService:
         project_id: str | None = None,
         *,
         team_ids: Sequence[str] | None = None,
+        webhook_filter: Callable[[Webhook], bool] | None = None,
     ) -> None:
         """Resolving webhooks may raise; use safe_trigger_webhooks when the caller must not be affected."""
         webhooks = await self._get_webhooks_for_event(db, project_id, event_type, team_ids=team_ids)
+        if webhook_filter is not None:
+            webhooks = [webhook for webhook in webhooks if webhook_filter(webhook)]
 
         if not webhooks:
             logger.debug(f"No webhooks configured for event {event_type}")
@@ -422,6 +431,7 @@ class WebhookService:
         priority_count: int,
         top_vulnerabilities: list[dict[str, Any]],
         *,
+        actionable_count: int = 0,
         team_ids: Sequence[str] | None = None,
     ) -> None:
         base_payload = self._build_base_payload(
@@ -438,12 +448,21 @@ class WebhookService:
                 "kev": kev_count,
                 "high_epss": high_epss_count,
                 "priority": priority_count,
+                "actionable": actionable_count,
                 "top": top_vulnerabilities,
             },
         }
 
+        # A webhook that wants only actionable findings is skipped when this scan has none.
+        webhook_filter = None if actionable_count > 0 else (lambda webhook: not webhook.only_actionable)
         await self.safe_trigger_webhooks(
-            db, WEBHOOK_EVENT_VULNERABILITY_FOUND, payload, project_id, team_ids=team_ids, context="vulnerability.found"
+            db,
+            WEBHOOK_EVENT_VULNERABILITY_FOUND,
+            payload,
+            project_id,
+            team_ids=team_ids,
+            context="vulnerability.found",
+            webhook_filter=webhook_filter,
         )
 
     async def trigger_analysis_failed(
