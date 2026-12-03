@@ -185,6 +185,11 @@ export const NOTIFICATION_EVENTS = [
     description: 'When critical/high vulnerabilities or KEV entries are detected.',
   },
   {
+    id: 'vulnerability_fix_available',
+    label: 'Fix Available',
+    description: 'When a vulnerability gains a fix the previous scan on this branch did not have.',
+  },
+  {
     id: 'sbom_ingested',
     label: 'SBOM Ingested',
     description: 'When new SBOM data is uploaded for the project (can be noisy in CI).',

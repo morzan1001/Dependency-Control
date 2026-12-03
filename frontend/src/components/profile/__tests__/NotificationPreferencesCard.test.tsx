@@ -54,6 +54,19 @@ describe('NotificationPreferencesCard', () => {
     })
   })
 
+  it('offers the fix-available event so a user can subscribe to it', async () => {
+    vi.mocked(userApi.updateMe).mockResolvedValue(USER)
+    renderCard()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Fix Available: Email' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
+
+    await waitFor(() => expect(userApi.updateMe).toHaveBeenCalled())
+    expect(vi.mocked(userApi.updateMe).mock.calls[0][0].notification_preferences?.vulnerability_fix_available).toEqual([
+      'email',
+    ])
+  })
+
   it('saves the criticality filter alongside the channels', async () => {
     vi.mocked(userApi.updateMe).mockResolvedValue(USER)
     renderCard()
