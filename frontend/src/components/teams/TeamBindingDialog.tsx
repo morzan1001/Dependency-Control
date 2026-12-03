@@ -52,7 +52,7 @@ interface TeamBindingDialogProps {
 }
 
 function bindingDescription(teamName: string, providers: BindingProvider[]): string {
-  const suffix = `are assigned to ${teamName} on their next scan. A team holds one binding per instance.`;
+  const suffix = `are assigned to ${teamName} on their next scan. A team may bind several GitHub teams and one GitLab group per instance.`;
   if (providers.length === 2) {
     return `Repositories held by a bound GitHub team or GitLab group ${suffix}`;
   }
@@ -279,8 +279,13 @@ export function TeamBindingDialog({ team, isOpen, onClose }: Readonly<TeamBindin
   const instanceById = new Map(instances.map((instance) => [instance.id, instance]));
 
   const bindings = team?.bindings ?? [];
-  const bound = new Set(bindings.map((binding) => binding.instance_id));
-  const unbound = instances.filter((instance) => instance.is_active && !bound.has(instance.id));
+  // A GitLab instance holds one binding; a GitHub instance may hold several (one per team), so it stays offerable.
+  const boundGitlab = new Set(
+    bindings.filter((binding) => binding.provider === "gitlab").map((binding) => binding.instance_id),
+  );
+  const unbound = instances.filter(
+    (instance) => instance.is_active && !(instance.provider === "gitlab" && boundGitlab.has(instance.id)),
+  );
   const offerable = unbound.filter((instance) => instance.sync_teams);
   const withheld = unbound.filter((instance) => !instance.sync_teams);
 
@@ -302,10 +307,14 @@ export function TeamBindingDialog({ team, isOpen, onClose }: Readonly<TeamBindin
     return instance.sync_teams ? undefined : SYNC_OFF_NOTE;
   };
 
-  const remove = (instanceId: string) => {
+  const remove = (binding: TeamBinding) => {
     if (!team) return;
     clearBinding.mutate(
-      { teamId: team.id, instanceId },
+      {
+        teamId: team.id,
+        instanceId: binding.instance_id,
+        externalId: binding.provider === "github" ? binding.external_id : undefined,
+      },
       { onSuccess: () => toast.success("Binding removed") },
     );
   };
@@ -328,7 +337,7 @@ export function TeamBindingDialog({ team, isOpen, onClose }: Readonly<TeamBindin
                 binding={binding}
                 instance={instanceById.get(binding.instance_id)}
                 note={bindingNote(binding)}
-                onRemove={() => remove(binding.instance_id)}
+                onRemove={() => remove(binding)}
                 isRemoving={clearBinding.isPending}
               />
             ))}

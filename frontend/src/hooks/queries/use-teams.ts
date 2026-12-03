@@ -99,8 +99,8 @@ export const useClearTeamBinding = (meta?: MutationMeta) => {
   const queryClient = useQueryClient();
   return useMutation({
     meta,
-    mutationFn: ({ teamId, instanceId }: { teamId: string; instanceId: string }) =>
-      teamApi.clearBinding(teamId, instanceId),
+    mutationFn: ({ teamId, instanceId, externalId }: { teamId: string; instanceId: string; externalId?: number }) =>
+      teamApi.clearBinding(teamId, instanceId, externalId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: teamKeys.lists() });
     },

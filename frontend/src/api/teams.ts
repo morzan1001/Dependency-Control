@@ -42,8 +42,12 @@ export const teamApi = {
     return response.data;
   },
 
-  clearBinding: async (teamId: string, instanceId: string): Promise<Team> => {
-    const response = await api.delete<Team>(`/teams/${teamId}/bindings/${instanceId}`);
+  clearBinding: async (teamId: string, instanceId: string, externalId?: number): Promise<Team> => {
+    // A GitHub instance can hold several of a team's bindings, so one is addressed by its team number.
+    const path = externalId === undefined
+      ? `/teams/${teamId}/bindings/${instanceId}`
+      : `/teams/${teamId}/bindings/${instanceId}/${externalId}`;
+    const response = await api.delete<Team>(path);
     return response.data;
   }
 };

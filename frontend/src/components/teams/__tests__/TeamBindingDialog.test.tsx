@@ -143,6 +143,7 @@ describe("TeamBindingDialog", () => {
   it("stacks its labels above the fields in a default-width dialog that ends in Cancel and Save Binding, like the team dialog", async () => {
     renderDialog(team([GITHUB_BINDING]));
 
+    await pickOption("Instance", "GitLab Corp");
     const group = await screen.findByLabelText("Group");
     expect(screen.getByRole("dialog")).not.toHaveClass("sm:max-w-[520px]");
     expect(screen.getByLabelText("Instance").parentElement).toHaveClass("grid", "gap-2");
@@ -210,6 +211,14 @@ describe("TeamBindingDialog", () => {
     expect(screen.queryByRole("option", { name: "GitLab Corp" })).not.toBeInTheDocument();
   });
 
+  it("still offers a GitHub instance this team is already bound to, for another GitHub team", async () => {
+    renderDialog(team([GITHUB_BINDING]));
+
+    await openSelect("Instance");
+
+    expect(await screen.findByRole("option", { name: "GitHub.com" })).toBeInTheDocument();
+  });
+
   it("does not offer an instance whose team sync is off", async () => {
     renderDialog(team());
 
@@ -229,7 +238,7 @@ describe("TeamBindingDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1" }));
 
-    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1"));
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
   });
 
   it("keeps a binding on a deactivated instance removable", async () => {
@@ -240,7 +249,7 @@ describe("TeamBindingDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Corp" }));
 
-    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1"));
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
 
     await openSelect("Instance");
     expect(screen.queryByRole("option", { name: "GitLab Corp" })).not.toBeInTheDocument();
@@ -251,7 +260,7 @@ describe("TeamBindingDialog", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove the binding on GitHub.com" }));
 
-    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gh-1"));
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gh-1", 4711));
     expect(clearBinding).toHaveBeenCalledTimes(1);
   });
 
@@ -358,7 +367,7 @@ describe("TeamBindingDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove the binding on GitLab Legacy" }));
 
-    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-2"));
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-2", undefined));
   });
 
   it("picks the only instance on offer, so a single-instance installation needs no choice", async () => {
@@ -395,7 +404,8 @@ describe("TeamBindingDialog", () => {
   });
 
   it("says so when the team already holds a binding on every active instance", async () => {
-    renderDialog(team([GITHUB_BINDING, GITLAB_BINDING, LEGACY_BINDING]));
+    listInstances.mockResolvedValue(NO_INSTANCES);
+    renderDialog(team([GITLAB_BINDING, LEGACY_BINDING]));
 
     expect(
       await screen.findByText("This team already holds a binding on every active instance."),
@@ -422,7 +432,7 @@ describe("TeamBindingDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove the binding on gl-1" }));
 
-    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1"));
+    await waitFor(() => expect(clearBinding).toHaveBeenCalledWith("t-1", "gl-1", undefined));
   });
 
   it("withholds the every-instance-is-bound verdict while a listing is missing", async () => {
