@@ -24,7 +24,7 @@ from app.core.constants import (
 from app.core.http_utils import quota_lifts_at
 from app.models.github_api import GitHubIssueComment, GitHubOIDCPayload, GitHubPullRequest
 from app.models.github_instance import GITHUB_SHARED_OIDC_ISSUER, GitHubInstance
-from app.models.team import GitHubTeamBinding, Team, TeamMember, TeamSyncResult, binding_of
+from app.models.team import GitHubTeamBinding, Team, TeamMember, TeamSyncResult, github_bindings_for
 from app.repositories.teams import TeamRepository
 from app.repositories.users import UserRepository
 from app.schemas.github_instance import GitHubOrgTeam
@@ -513,7 +513,10 @@ class GitHubService(GitProviderService[GitHubInstance, GitHubOIDCPayload]):
         team_members: list[TeamMember] | None,
     ) -> None:
         """None team_members leaves members alone without blocking the rename, since few logins resolve."""
-        binding = binding_of(team, self.instance_id) or {}
+        binding = next(
+            (b for b in team.get("bindings") or [] if b.get("provider") == "github" and b.get("external_id") == holder.team_id),
+            {},
+        )
         # The binding is the numeric team id, so a renamed slug or organisation has to follow it.
         binding_fields: dict[str, Any] = {}
         if binding.get("slug") != holder.slug:
@@ -564,22 +567,23 @@ class GitHubService(GitProviderService[GitHubInstance, GitHubOIDCPayload]):
         addressed = []
         for team in bound_teams:
             owns = str(team["_id"]) in current_owner_ids
-            team_id = (binding_of(team, self.instance_id) or {}).get("external_id")
-            if not isinstance(team_id, int) or (slug := slug_map.get(team_id)) is None:
-                logger.warning(
-                    "Team %s is bound to GitHub team %s of %s, which the organisation listing does not show; %s.",
-                    team.get("_id"),
-                    team_id,
-                    org,
-                    f"the owner of {org}/{repo} stays undetermined until the binding is corrected"
-                    if owns
-                    else f"leaving it out of {org}/{repo}",
-                )
-                if owns:
-                    return None
-                continue
-            if owns or team_id in holder_ids:
-                addressed.append(_HolderBinding(team_id, slug, team))
+            for binding in github_bindings_for(team, self.instance_id, org):
+                team_id = binding.get("external_id")
+                if not isinstance(team_id, int) or (slug := slug_map.get(team_id)) is None:
+                    logger.warning(
+                        "Team %s is bound to GitHub team %s of %s, which the organisation listing does not show; %s.",
+                        team.get("_id"),
+                        team_id,
+                        org,
+                        f"the owner of {org}/{repo} stays undetermined until the binding is corrected"
+                        if owns
+                        else f"leaving it out of {org}/{repo}",
+                    )
+                    if owns:
+                        return None
+                    continue
+                if owns or team_id in holder_ids:
+                    addressed.append(_HolderBinding(team_id, slug, team))
         return addressed
 
     async def _collect_repository_candidates(

@@ -623,13 +623,13 @@ class TestSyncTeamFromGithub:
         team_repo.update_with_binding.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_a_binding_of_another_instance_is_undetermined_rather_than_ignored(self):
-        """A team without this instance's binding cannot be asked, so skipping it would report a false determination."""
+    async def test_a_current_owner_github_no_longer_lists_is_undetermined_rather_than_ignored(self):
+        """A current owner whose GitHub team the organisation no longer lists cannot be asked, so skipping it would report a false determination."""
         service = _service()
-        team_repo = _team_repo(_bound("t-elsewhere", 4711, instance_id="gh-other"))
+        team_repo = _team_repo(_bound("t-pay", 4711))
 
-        with _sync_stubs(service, team_repo, access={"payments": True}) as stubs:
-            result = await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids={"t-elsewhere"})
+        with _sync_stubs(service, team_repo, org_teams=[_PLATFORM, _ENGINEERING, _NESTED], access={"payments": True}) as stubs:
+            result = await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids={"t-pay"})
 
         assert result == TeamSyncResult(None)
         stubs.checks.assert_not_awaited()
