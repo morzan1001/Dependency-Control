@@ -1,3 +1,23 @@
+# Release 1.9.65
+
+## 🚀 Features
+
+- feat(teams): address github bindings by key so a team can hold several per instance (#0)
+- feat(sync): scope github member-entry source to the binding so two teams on one instance coexist (#0)
+- feat(github-sync): attribute repos per org binding so both orgs' projects reach one team (#0)
+- feat(teams-api): additive github binding, per-binding delete, binding-scoped sync-owned guard (#0)
+- feat(teams-ui): bind a team to several GitHub teams (#0)
+
+## 🐛 Fixes
+
+- fix(teams-ui): give each GitHub binding row a unique key and remove label (#0)
+
+## 📦 Build & CI
+
+- chore(release): 1.9.65 — a team can bind several GitHub teams across orgs (#0)
+
+
+
 # Release 1.9.64
 
 ## 📦 Build & CI
