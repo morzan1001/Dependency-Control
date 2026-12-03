@@ -15,6 +15,8 @@ describe("webhookApi.update", () => {
       events: ["scan.completed"],
       is_active: false,
       only_actionable: false,
+      min_severity: null,
+      only_with_fix: false,
       created_at: "2026-10-08T08:00:00Z",
       webhook_type: "generic",
       secret_configured: false,

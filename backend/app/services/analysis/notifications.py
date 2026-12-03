@@ -20,6 +20,7 @@ from app.core.constants import (
 )
 from app.core.cve import canonical_cve
 from app.core.epss import HIGH_EPSS_LABEL, bucket_epss
+from app.models.notification_filter import finding_view
 from app.models.project import Project
 from app.models.stats import Stats
 from app.repositories.system_settings import SystemSettingsRepository
@@ -137,6 +138,7 @@ async def _announce_fix_available(
             project_id=str(project.id),
             project_name=project.name,
             fixable=items,
+            finding_views=[finding_view(f) for f in fixable],
             team_ids=project.team_ids,
         )
         logger.info("Sent vulnerability.fix_available for %s: %d newly fixable", project.name, len(items))
@@ -394,7 +396,7 @@ async def send_scan_notifications(
             high_epss_count=len(high_epss_vulns),
             priority_count=len(priority_vulns),
             top_vulnerabilities=[v.model_dump() for v in top_vulns],
-            actionable_count=stats.prioritized.actionable_total if stats.prioritized else 0,
+            finding_views=[finding_view(f) for f in vulnerability_findings],
             team_ids=project.team_ids,
         )
 

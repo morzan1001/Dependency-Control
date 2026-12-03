@@ -68,6 +68,8 @@ describe("WebhookManager", () => {
       events: ["scan.completed"],
       is_active: true,
       only_actionable: false,
+      min_severity: null,
+      only_with_fix: false,
       created_at: "2026-10-01T08:00:00Z",
       webhook_type: "generic",
       secret_configured: false,
@@ -127,6 +129,37 @@ describe("WebhookManager", () => {
     expect(onCreate.mock.calls[0][0].only_actionable).toBe(true);
   });
 
+  it("sends only_with_fix when the fix-only checkbox is ticked", async () => {
+    const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
+    render(
+      <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
+    fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
+    fireEvent.click(screen.getByLabelText(/Only alert when a fix is available/i));
+    fireEvent.click(screen.getByLabelText(/Scan completed/i));
+    fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0].only_with_fix).toBe(true);
+  });
+
+  it("sends min_severity when a minimum severity is chosen", async () => {
+    const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
+    render(
+      <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
+    fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
+    fireEvent.click(screen.getByRole("combobox", { name: /Minimum severity/i }));
+    fireEvent.click(screen.getByRole("option", { name: "High" }));
+    fireEvent.click(screen.getByLabelText(/Scan completed/i));
+    fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onCreate.mock.calls[0][0].min_severity).toBe("HIGH");
+  });
+
   it("keeps a create draft across closing and reopening the dialog", () => {
     render(<WebhookManager webhooks={[]} isLoading={false} onCreate={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
@@ -146,6 +179,8 @@ describe("WebhookManager", () => {
     events: ["vulnerability.found"],
     is_active: true,
     only_actionable: false,
+    min_severity: null,
+    only_with_fix: false,
     created_at: "2026-10-07T07:26:42Z",
     webhook_type: "slack",
     last_failure_at: "2026-10-07T09:25:42Z",
@@ -355,6 +390,8 @@ describe("WebhookManager", () => {
       events: ["scan.completed", "analysis.failed"],
       is_active: true,
       only_actionable: false,
+      min_severity: null,
+      only_with_fix: false,
       created_at: "2026-10-01T08:00:00Z",
       webhook_type: "generic",
       secret_configured: true,

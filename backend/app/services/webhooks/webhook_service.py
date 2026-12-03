@@ -38,6 +38,7 @@ from app.core.constants import (
 )
 from app.core.http_utils import InstrumentedAsyncClient, _retry_after_seconds
 from app.core.metrics import webhooks_failed_total, webhooks_triggered_total
+from app.models.notification_filter import NotificationFilter, any_finding_matches
 from app.models.webhook import Webhook
 from app.repositories.projects import ProjectRepository
 from app.repositories.webhook_deliveries import WebhookDeliveriesRepository
@@ -63,6 +64,19 @@ _CIRCUIT_BREAKER_DURATION = timedelta(hours=1)
 _RETRY_AFTER_CAP_SECONDS = 10.0
 
 logger = logging.getLogger(__name__)
+
+
+def webhook_filter_for(webhook: Webhook) -> NotificationFilter:
+    return NotificationFilter(
+        min_severity=webhook.min_severity,
+        only_actionable=webhook.only_actionable,
+        only_with_fix=webhook.only_with_fix,
+    )
+
+
+def _finding_webhook_filter(finding_views: list[dict[str, Any]]):
+    """Keep only webhooks whose filter matches a finding in this scan."""
+    return lambda webhook: any_finding_matches(finding_views, webhook_filter_for(webhook))
 
 
 class WebhookService:
@@ -433,7 +447,7 @@ class WebhookService:
         priority_count: int,
         top_vulnerabilities: list[dict[str, Any]],
         *,
-        actionable_count: int = 0,
+        finding_views: list[dict[str, Any]],
         team_ids: Sequence[str] | None = None,
     ) -> None:
         base_payload = self._build_base_payload(
@@ -450,13 +464,11 @@ class WebhookService:
                 "kev": kev_count,
                 "high_epss": high_epss_count,
                 "priority": priority_count,
-                "actionable": actionable_count,
+                "actionable": sum(1 for view in finding_views if view.get("actionable")),
                 "top": top_vulnerabilities,
             },
         }
 
-        # A webhook that wants only actionable findings is skipped when this scan has none.
-        webhook_filter = None if actionable_count > 0 else (lambda webhook: not webhook.only_actionable)
         await self.safe_trigger_webhooks(
             db,
             WEBHOOK_EVENT_VULNERABILITY_FOUND,
@@ -464,7 +476,7 @@ class WebhookService:
             project_id,
             team_ids=team_ids,
             context="vulnerability.found",
-            webhook_filter=webhook_filter,
+            webhook_filter=_finding_webhook_filter(finding_views),
         )
 
     async def trigger_fix_available(
@@ -475,6 +487,7 @@ class WebhookService:
         project_name: str,
         fixable: list[dict[str, Any]],
         *,
+        finding_views: list[dict[str, Any]],
         team_ids: Sequence[str] | None = None,
     ) -> None:
         base_payload = self._build_base_payload(
@@ -495,6 +508,7 @@ class WebhookService:
             project_id,
             team_ids=team_ids,
             context="vulnerability.fix_available",
+            webhook_filter=_finding_webhook_filter(finding_views),
         )
 
     async def trigger_analysis_failed(

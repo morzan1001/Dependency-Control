@@ -42,7 +42,7 @@ async def test_only_actionable_webhook_skipped_when_no_actionable():
         await webhook_service.trigger_vulnerability_found(
             db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
             critical_count=1, high_count=0, kev_count=0, high_epss_count=0, priority_count=1,
-            top_vulnerabilities=[], actionable_count=0,
+            top_vulnerabilities=[], finding_views=[{"severity": "CRITICAL", "actionable": False, "has_fix": False}],
         )
     assert sent == ["plain"]
 
@@ -63,6 +63,6 @@ async def test_only_actionable_webhook_sent_when_actionable_present():
         await webhook_service.trigger_vulnerability_found(
             db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
             critical_count=1, high_count=0, kev_count=1, high_epss_count=0, priority_count=1,
-            top_vulnerabilities=[], actionable_count=1,
+            top_vulnerabilities=[], finding_views=[{"severity": "CRITICAL", "actionable": True, "has_fix": False}],
         )
     assert sorted(sent) == ["plain", "strict"]

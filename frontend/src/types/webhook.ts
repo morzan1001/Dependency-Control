@@ -8,6 +8,8 @@ export interface Webhook {
   events: string[];
   is_active: boolean;
   only_actionable: boolean;
+  min_severity: string | null;
+  only_with_fix: boolean;
   created_at: string;
   last_triggered_at?: string;
   last_failure_at?: string;
@@ -20,6 +22,8 @@ export interface WebhookCreate {
   events: string[];
   secret?: string;
   only_actionable?: boolean;
+  min_severity?: string | null;
+  only_with_fix?: boolean;
   webhook_type?: WebhookType;
 }
 
@@ -29,6 +33,8 @@ export interface WebhookUpdate {
   events?: string[];
   is_active?: boolean;
   only_actionable?: boolean;
+  min_severity?: string | null;
+  only_with_fix?: boolean;
   secret?: string | null;
   webhook_type?: WebhookType;
 }

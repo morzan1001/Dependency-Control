@@ -4,11 +4,14 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.constants import WEBHOOK_VALID_EVENTS
 from app.core.http_utils import InstrumentedAsyncClient
 from app.schemas.webhook import (
+    WebhookCreate,
+    WebhookUpdate,
     detect_webhook_type,
     validate_webhook_event_type,
     validate_webhook_events,
@@ -33,6 +36,18 @@ def _resolving(*sockaddrs, seen: list[str] | None = None):
         return [(0, 0, 0, "", sockaddr) for sockaddr in sockaddrs]
 
     return patch.object(asyncio.get_running_loop(), "getaddrinfo", getaddrinfo)
+
+
+class TestMinSeverityValidation:
+    def test_known_severity_is_normalized_to_upper(self):
+        assert WebhookCreate(url="https://e.com/h", events=["scan.completed"], min_severity="high").min_severity == "HIGH"
+
+    def test_none_is_accepted_and_clears_the_filter(self):
+        assert WebhookUpdate(min_severity=None).min_severity is None
+
+    def test_unknown_severity_is_rejected(self):
+        with pytest.raises(ValidationError):
+            WebhookCreate(url="https://e.com/h", events=["scan.completed"], min_severity="SPICY")
 
 
 class TestValidateWebhookUrl:

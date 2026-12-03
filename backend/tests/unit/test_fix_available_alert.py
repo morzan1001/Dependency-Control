@@ -31,6 +31,7 @@ async def test_trigger_fix_available_sends_payload():
         await webhook_service.trigger_fix_available(
             db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
             fixable=[{"cve": "CVE-1", "component": "pkg", "fixed_version": "1.2.3"}],
+            finding_views=[{"severity": "HIGH", "actionable": False, "has_fix": True}],
         )
     assert sent and sent[0][0] == "vulnerability.fix_available"
     assert sent[0][1]["fix_available_count"] == 1

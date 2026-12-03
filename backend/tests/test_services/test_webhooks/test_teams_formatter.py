@@ -74,6 +74,7 @@ async def _vuln_card(top: list[dict], critical=0, high=0, kev=0, high_epss=0, pr
             high_epss_count=high_epss,
             priority_count=len(top) if priority is None else priority,
             top_vulnerabilities=top,
+            finding_views=[],
         )
     )
 

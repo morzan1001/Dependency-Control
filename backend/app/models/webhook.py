@@ -16,6 +16,8 @@ class Webhook(MongoDocument, CreatedAtModel):
     headers: dict[str, str] | None = None
     is_active: bool = True
     only_actionable: bool = False
+    min_severity: str | None = None
+    only_with_fix: bool = False
     webhook_type: WebhookType = "generic"
     last_triggered_at: datetime | None = None
     last_failure_at: datetime | None = None
