@@ -42,7 +42,7 @@ function CountRow({ icon: Icon, iconClass, label, count, variant = 'secondary', 
   )
   const rowClass = "flex items-center justify-between"
   return to ? (
-    <Link to={to} className={`${rowClass} hover:opacity-80`}>{body}</Link>
+    <Link to={to} className={`${rowClass} cursor-pointer hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary/40 rounded`}>{body}</Link>
   ) : (
     <div className={rowClass}>{body}</div>
   )
@@ -88,7 +88,7 @@ export function ThreatIntelligenceDashboard({ stats, className, projectId, scanI
     {
       box: 'bg-muted border', tone: 'text-muted-foreground', icon: ZapOff,
       label: 'Deprioritized', value: deprioritizedCount, caption: 'Low risk or unreachable',
-      to: undefined,
+      to: findingsLink('priority=deprioritized'),
       tooltip: 'Vulnerabilities that are either unreachable in your code OR have low exploitation probability ' +
         '(low EPSS, not in KEV). These can be safely deferred.',
     },
@@ -151,7 +151,7 @@ export function ThreatIntelligenceDashboard({ stats, className, projectId, scanI
                         </>
                       )
                       return tile.to ? (
-                        <Link to={tile.to} className={`block p-3 rounded-lg ${tile.box} hover:ring-2 hover:ring-primary/40`}>
+                        <Link to={tile.to} className={`block p-3 rounded-lg cursor-pointer ${tile.box} hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary/40`}>
                           {inner}
                         </Link>
                       ) : (
@@ -207,9 +207,11 @@ export function ThreatIntelligenceDashboard({ stats, className, projectId, scanI
                 icon={TrendingUp} iconClass="text-severity-high" label="High EPSS (>10%)" count={threatIntel.high_epss_count}
                 variant={threatIntel.high_epss_count > 0 ? 'default' : 'secondary'}
                 className={threatIntel.high_epss_count > 0 ? 'bg-orange-500' : ''}
+                to={findingsLink('epss=high')}
               />
               <CountRow
                 icon={Activity} iconClass="text-severity-medium" label="Medium EPSS (1-10%)" count={threatIntel.medium_epss_count}
+                to={findingsLink('epss=medium')}
               />
               {threatIntel.avg_epss_score !== null && (
                 <div className="pt-2 border-t text-xs text-muted-foreground">

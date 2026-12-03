@@ -135,8 +135,25 @@ describe("ThreatIntelligenceDashboard deep links", () => {
     expect(screen.getByRole("link", { name: /KEV findings/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=kev");
   });
 
+  it("links the deprioritized tile and the EPSS rows", () => {
+    const { MemoryRouter } = require("react-router-dom");
+    render(
+      <MemoryRouter>
+        <ThreatIntelligenceDashboard
+          stats={{ ...makeStats({ total: 5, deprioritized_count: 2 }), threat_intel: { ...threatIntel, high_epss_count: 1, medium_epss_count: 3 } }}
+          projectId="P"
+          scanId="S"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Deprioritized/ })).toHaveAttribute("href", "/projects/P/scans/S?priority=deprioritized");
+    expect(screen.getByRole("link", { name: /High EPSS/ })).toHaveAttribute("href", "/projects/P/scans/S?epss=high");
+    expect(screen.getByRole("link", { name: /Medium EPSS/ })).toHaveAttribute("href", "/projects/P/scans/S?epss=medium");
+  });
+
   it("renders plain tiles without ids (no router needed)", () => {
     render(<ThreatIntelligenceDashboard stats={makeStats({ total: 5, deprioritized_count: 0, actionable_total: 3 })} />);
     expect(screen.queryByRole("link", { name: /Action Required/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Deprioritized/ })).not.toBeInTheDocument();
   });
 });
