@@ -557,13 +557,15 @@ export default function ScanDetails() {
                         hideInfo={hideInfo}
                         hideHistoricalSecrets={tab.value === 'secrets' && hideHistoricalSecrets}
                     />
-                    <WaivedFindingsSection
-                        scanId={scanId!}
-                        projectId={projectId!}
-                        category={tab.category}
-                        licenseCategory={licenseCategory}
-                        scanContext={scanContext}
-                    />
+                    {!(tab.value === 'overview' && showWaived) && (
+                        <WaivedFindingsSection
+                            scanId={scanId!}
+                            projectId={projectId!}
+                            category={tab.category}
+                            licenseCategory={licenseCategory}
+                            scanContext={scanContext}
+                        />
+                    )}
                 </TabsContent>
             )
         })}

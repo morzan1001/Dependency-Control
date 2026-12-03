@@ -252,6 +252,11 @@ describe('ScanDetails enrichment filters', () => {
     fireEvent.click(screen.getByRole('button', { name: /Including waived/ }))
     expect(new URLSearchParams(router.state.location.search).has('waived')).toBe(false)
   })
+
+  it('does not also render the separate waived section on overview when waived are shown inline', () => {
+    renderPage(`${SCAN_PATH}?epss=high&waived=all`)
+    expect(waivedSectionProps).not.toHaveBeenCalledWith(expect.objectContaining({ category: undefined }))
+  })
 })
 
 describe('ScanDetails raw tab', () => {
