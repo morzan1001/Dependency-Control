@@ -59,9 +59,21 @@ def _subset_members(subset: MemberSubset) -> dict[str, Any]:
 
 
 def _detach_instance(instance_id: str, source: str) -> dict[str, Any]:
-    """Pull the instance's binding and the members its sync added, which no sync would retire any more."""
+    """Pull the instance's bindings and the members any of its syncs added; GitHub member sources carry the
+    binding key (``<source>:<external_id>``), so match the instance source and that prefix."""
     return {
-        "$pull": {_BINDINGS: {"instance_id": instance_id}, _MEMBERS: {"source": source}},
+        "$pull": {
+            _BINDINGS: {"instance_id": instance_id},
+            _MEMBERS: {"source": {"$regex": f"^{re.escape(source)}(:|$)"}},
+        },
+        "$set": {"updated_at": datetime.now(timezone.utc)},
+    }
+
+
+def _detach_binding(key: str, member_source: str) -> dict[str, Any]:
+    """Pull one binding by its key and the members that binding's sync added."""
+    return {
+        "$pull": {_BINDINGS: {"key": key}, _MEMBERS: {"source": member_source}},
         "$set": {"updated_at": datetime.now(timezone.utc)},
     }
 
@@ -128,9 +140,33 @@ class TeamRepository:
             array_filters=[{f"{_ENTRY}.instance_id": binding["instance_id"]}],
         )
 
+    async def _push_binding_if_key_free(self, team_id: str, binding: dict[str, Any]) -> bool:
+        # Keyed by the binding, not the instance, so a team may hold several GitHub bindings on one instance.
+        result = await self.collection.update_one(
+            {"_id": team_id, BINDING_KEY_PATH: {"$ne": binding["key"]}},
+            {"$push": {_BINDINGS: binding}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+        )
+        return bool(result.matched_count)
+
+    async def add_github_binding(self, team_id: str, binding: dict[str, Any]) -> None:
+        """Add a GitHub binding or update it in place; other bindings of the same instance are left intact."""
+        if await self._push_binding_if_key_free(team_id, binding):
+            return
+        await self.collection.update_one(
+            {"_id": team_id},
+            {"$set": {f"{_BINDINGS}.$[{_ENTRY}]": binding, "updated_at": datetime.now(timezone.utc)}},
+            array_filters=[{f"{_ENTRY}.key": binding["key"]}],
+        )
+
     async def remove_binding_for_instance(self, team_id: str, instance_id: str, source: str) -> bool:
         result = await self.collection.update_one(
             {"_id": team_id, _BINDING_INSTANCE: instance_id}, _detach_instance(instance_id, source)
+        )
+        return bool(result.matched_count)
+
+    async def remove_binding_by_key(self, team_id: str, key: str, member_source: str) -> bool:
+        result = await self.collection.update_one(
+            {"_id": team_id, BINDING_KEY_PATH: key}, _detach_binding(key, member_source)
         )
         return bool(result.matched_count)
 

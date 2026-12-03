@@ -43,11 +43,23 @@ TeamBinding = Annotated[GitHubTeamBinding | GitLabGroupBinding, Field(discrimina
 
 
 def binding_of(team: dict[str, Any], instance_id: str) -> dict[str, Any] | None:
-    """At most one binding exists per (team, instance)."""
+    """The first binding of an instance; unambiguous for GitLab, which holds one per instance."""
     for binding in team.get("bindings") or []:
         if binding.get("instance_id") == instance_id:
             return dict(binding)
     return None
+
+
+def github_bindings_for(team: dict[str, Any], instance_id: str, org: str) -> list[dict[str, Any]]:
+    """Every GitHub binding of one org on one instance; a team may hold several (different teams/orgs)."""
+    wanted = org.casefold()
+    return [
+        dict(binding)
+        for binding in team.get("bindings") or []
+        if binding.get("provider") == "github"
+        and binding.get("instance_id") == instance_id
+        and str(binding.get("org") or "").casefold() == wanted
+    ]
 
 
 class TeamSyncResult(NamedTuple):
