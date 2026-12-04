@@ -141,7 +141,13 @@ export function formatEpssScore(
   fallback: string | null = null
 ): string | null {
   if (epss === undefined || epss === null) return fallback
-  return `${(epss * 100).toFixed(decimals)}%`
+  // EPSS is a probability below 1, so a near-certain 0.99999 must not round up to 100%.
+  return `${Math.min(epss * 100, 100 - 10 ** -decimals).toFixed(decimals)}%`
+}
+
+// Above the 99th percentile the share is below 1%, which whole-number rounding would show as "Top 0%".
+export function formatEpssTopShare(percentile: number): string {
+  return `Top ${Math.max(1, Math.round(100 - percentile))}%`
 }
 
 // weaponized/active mean exploited in the wild (KEV), so they render as critical.

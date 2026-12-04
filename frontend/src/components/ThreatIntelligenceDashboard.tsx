@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EnhancedStats } from '@/types/scan'
+import { formatEpssScore } from '@/lib/finding-utils'
 
 interface Props {
   stats: EnhancedStats
@@ -217,12 +218,12 @@ export function ThreatIntelligenceDashboard({ stats, className, projectId, scanI
                 <div className="pt-2 border-t text-xs text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Average EPSS:</span>
-                    <span>{(threatIntel.avg_epss_score * 100).toFixed(2)}%</span>
+                    <span>{formatEpssScore(threatIntel.avg_epss_score, 2)}</span>
                   </div>
                   {threatIntel.max_epss_score !== null && (
                     <div className="flex justify-between">
                       <span>Max EPSS:</span>
-                      <span>{(threatIntel.max_epss_score * 100).toFixed(2)}%</span>
+                      <span>{formatEpssScore(threatIntel.max_epss_score, 2)}</span>
                     </div>
                   )}
                 </div>

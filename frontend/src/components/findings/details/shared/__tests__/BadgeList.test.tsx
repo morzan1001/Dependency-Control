@@ -19,8 +19,8 @@ describe("BadgeList", () => {
     const link = screen.getByText("CWE-89").closest("a")!;
     expect(link).toHaveAttribute("href", "https://cwe.mitre.org/data/definitions/89.html");
     expect(link).toHaveAttribute("target", "_blank");
-    expect(screen.getByText("CWE-89")).toHaveClass("hover:bg-muted", "cursor-pointer", "font-mono");
-    expect(screen.getByText("CWE-79").querySelectorAll("svg")).toHaveLength(2);
+    expect(screen.getByTitle("CWE-89")).toHaveClass("hover:bg-muted", "cursor-pointer", "font-mono");
+    expect(screen.getByTitle("CWE-79").querySelectorAll("svg")).toHaveLength(2);
   });
 
   it("renders plain badges with the given class when there is nothing to link", () => {

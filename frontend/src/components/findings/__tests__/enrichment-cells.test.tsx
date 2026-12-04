@@ -25,6 +25,12 @@ describe('EpssCell', () => {
     expect(screen.getByText('50.0%')).toBeInTheDocument()
     expect(screen.getByText('Top 10%')).toBeInTheDocument()
   })
+
+  it('shows a near-certain score below 100% and its share as the top 1%, not the top 0%', () => {
+    renderCell(<EpssCell score={0.99999} percentile={99.99} variant="hotspot" />)
+    expect(screen.getByText('99.9%')).toBeInTheDocument()
+    expect(screen.getByText('Top 1%')).toBeInTheDocument()
+  })
 })
 
 describe('KevCell', () => {
@@ -36,6 +42,11 @@ describe('KevCell', () => {
   it('shows the KEV badge with a count', () => {
     renderCell(<KevCell hasKev kevCount={3} />)
     expect(screen.getByText('KEV (3)')).toBeInTheDocument()
+  })
+
+  it('keeps the count on the line of the KEV label, which a narrow column would otherwise break apart', () => {
+    renderCell(<KevCell hasKev kevCount={2} />)
+    expect(screen.getByText('KEV (2)')).toHaveClass('whitespace-nowrap')
   })
 
   it('shows the Ransomware label only when ransomwareLabel is set (impact variant)', () => {

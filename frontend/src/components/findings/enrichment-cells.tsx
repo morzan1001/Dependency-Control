@@ -5,7 +5,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { AlertTriangle, Calendar, Lock, Shield } from 'lucide-react'
-import { formatEpssScore, getEpssColorClass } from '@/lib/finding-utils'
+import { formatEpssScore, formatEpssTopShare, getEpssColorClass } from '@/lib/finding-utils'
 
 interface EpssCellProps {
   score?: number | null
@@ -31,7 +31,7 @@ export function EpssCell({ score, percentile, variant }: Readonly<EpssCellProps>
           </span>
           {variant === 'hotspot' && percentile !== undefined && percentile !== null && (
             <span className="text-xs text-muted-foreground">
-              Top {(100 - percentile).toFixed(0)}%
+              {formatEpssTopShare(percentile)}
             </span>
           )}
         </div>
@@ -68,7 +68,7 @@ export function KevCell({
     <Tooltip>
       <TooltipTrigger asChild>
         <div className="flex flex-col items-center gap-1">
-          <Badge variant="destructive" className="text-xs gap-1">
+          <Badge variant="destructive" className="text-xs gap-1 whitespace-nowrap">
             <Shield className="h-3 w-3" />
             KEV{kevCount && kevCount > 1 ? ` (${kevCount})` : ''}
           </Badge>

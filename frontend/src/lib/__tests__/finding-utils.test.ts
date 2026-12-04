@@ -10,6 +10,8 @@ import {
   getSecretRemediationHint,
   getReachabilityDisplay,
   getSeverityBgColor,
+  formatEpssScore,
+  formatEpssTopShare,
 } from '../finding-utils'
 
 // Color bands are on the backend's 0-100 combined-risk scale, not the 0-10 CVSS scale.
@@ -196,5 +198,31 @@ describe('getSeverityBgColor', () => {
     ['UNKNOWN', 'bg-severity-unknown', 'text-severity-unknown-foreground'],
   ])('pairs the %s background with the text colour designed for it', (severity, background, foreground) => {
     expect(getSeverityBgColor(severity).split(' ')).toEqual(expect.arrayContaining([background, foreground]))
+  })
+})
+
+describe('formatEpssScore', () => {
+  it('keeps a near-certain score below 100%, as EPSS is a probability under 1', () => {
+    expect(formatEpssScore(0.99999)).toBe('99.9%')
+    expect(formatEpssScore(0.99999, 2)).toBe('99.99%')
+    expect(formatEpssScore(0.9996, 0)).toBe('99%')
+  })
+
+  it('rounds every other score as before', () => {
+    expect(formatEpssScore(0.0156)).toBe('1.6%')
+    expect(formatEpssScore(0.94431, 2)).toBe('94.43%')
+  })
+})
+
+describe('formatEpssTopShare', () => {
+  it('puts a percentile above 99 in the top 1%, never the top 0%', () => {
+    expect(formatEpssTopShare(99.99)).toBe('Top 1%')
+    expect(formatEpssTopShare(99.6)).toBe('Top 1%')
+  })
+
+  it('rounds the share above every other percentile', () => {
+    expect(formatEpssTopShare(90)).toBe('Top 10%')
+    expect(formatEpssTopShare(95.2)).toBe('Top 5%')
+    expect(formatEpssTopShare(50.4)).toBe('Top 50%')
   })
 })

@@ -156,3 +156,15 @@ describe("ThreatIntelligenceDashboard deep links", () => {
     expect(screen.queryByRole("link", { name: /Deprioritized/ })).not.toBeInTheDocument();
   });
 });
+
+describe("ThreatIntelligenceDashboard EPSS figures", () => {
+  it("shows a near-certain max EPSS below 100%", () => {
+    render(
+      <ThreatIntelligenceDashboard
+        stats={{ ...makeStats({ total: 0, deprioritized_count: 0 }), threat_intel: { ...threatIntel, avg_epss_score: 0.5, max_epss_score: 0.99999 } }}
+      />,
+    );
+
+    expect(screen.getByText("99.99%")).toBeInTheDocument();
+  });
+});

@@ -29,6 +29,22 @@ describe("AdvisoryLink", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("cuts a long identifier off at the edge of its column and names it in full on hover", () => {
+    const id = "BEARER-java_spring_sqli-dstore-business-services/src/main/java/at/rewe/ca/DstoreConfigurationService.java-752";
+    render(<AdvisoryLink id={id} />);
+
+    const label = screen.getByText(id);
+    expect(label).toHaveClass("truncate");
+    expect(label.parentElement).toHaveClass("max-w-full");
+    expect(label.parentElement).toHaveAttribute("title", id);
+  });
+
+  it("lets a linked identifier shrink to its column together with its badge", () => {
+    render(<AdvisoryLink id="CVE-2024-1" />);
+
+    expect(screen.getByRole("link")).toHaveClass("max-w-full");
+  });
+
   it("keeps the click from reaching the row or card around it", () => {
     const onContainerClick = vi.fn();
     render(

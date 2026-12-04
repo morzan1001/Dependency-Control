@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/collapsible";
 import { SeverityBadge } from "@/components/findings/SeverityBadge";
 import { formatDateTime } from "@/lib/utils";
-import { getRiskColorClass } from "@/lib/finding-utils";
+import { formatEpssScore, getRiskColorClass } from "@/lib/finding-utils";
 import { useScanResult } from "@/hooks/queries/use-scans";
 import { ReachabilitySummary } from "@/types/scan";
 import type { ReactNode } from "react";
@@ -171,9 +171,9 @@ export function EPSSKEVResults({ data, projectId, scanId }: Readonly<{ data: EPS
         <StatTile
           icon={TrendingUp} tone="bg-orange-100 dark:bg-orange-900" iconClass="text-severity-high"
           label="Avg EPSS Score"
-          value={data.avg_epss_score !== null ? `${(data.avg_epss_score * 100).toFixed(2)}%` : "N/A"}
+          value={formatEpssScore(data.avg_epss_score, 2, "N/A")}
           sub={data.max_epss_score !== null && (
-            <p className="text-xs text-muted-foreground">Max: {(data.max_epss_score * 100).toFixed(2)}%</p>
+            <p className="text-xs text-muted-foreground">Max: {formatEpssScore(data.max_epss_score, 2)}</p>
           )}
         />
         <StatTile
@@ -340,7 +340,7 @@ export function EPSSKEVResults({ data, projectId, scanId }: Readonly<{ data: EPS
                       </div>
                       <div className="flex items-center gap-2">
                         <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                        <span>EPSS: {cve.epss_score ? `${(cve.epss_score * 100).toFixed(2)}%` : "N/A"}</span>
+                        <span>EPSS: {cve.epss_score ? formatEpssScore(cve.epss_score, 2) : "N/A"}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {cve.in_kev ? (

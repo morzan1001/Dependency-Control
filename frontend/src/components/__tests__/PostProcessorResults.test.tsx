@@ -339,3 +339,23 @@ describe("post-processor stat tiles on a tablet", () => {
     expect(grid).not.toHaveClass("md:grid-cols-4");
   });
 });
+
+describe("EPSSKEVResults EPSS figures", () => {
+  it("shows a near-certain max EPSS and CVE score below 100%", () => {
+    render(
+      <EPSSKEVResults
+        data={{
+          ...baseData,
+          avg_epss_score: 0.5,
+          max_epss_score: 0.99999,
+          high_risk_cves: [{ ...highRiskCve(0), epss_score: 0.99999 }],
+          high_risk_total: 1,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Max: 99.99%")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("CVE-2026-7000"));
+    expect(screen.getByText("EPSS: 99.99%")).toBeInTheDocument();
+  });
+});
