@@ -161,8 +161,17 @@ describe('globally enforced crypto policy', () => {
     expect(await screen.findByText('Added 1 rule')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.queryByTitle('Revert to this version')).toBeNull()
-    expect(screen.queryByText(/You need project admin rights/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Hide rules and audit history' })).toBeInTheDocument()
+  })
+
+  it('shows members the expanded rules without the admin-rights hint', async () => {
+    mockEffective({})
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit={false} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show rules and audit history' }))
+
+    expect(screen.getByRole('switch', { name: 'weak-md5: Enabled' })).toBeDisabled()
+    expect(screen.queryByText(/You need project admin rights/)).toBeNull()
   })
 
   it('says a stored override re-applies once global enforcement is disabled', async () => {
