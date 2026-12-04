@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
@@ -20,7 +20,6 @@ interface Props {
 
 export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
   const qc = useQueryClient();
-  const [showRules, setShowRules] = useState(false);
   const effective = useQuery({
     queryKey: ["crypto-policy", "effective", projectId],
     queryFn: () => getEffectivePolicy(projectId),
@@ -102,25 +101,32 @@ export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {lockedByAdmin ? (
-          <>
-            <ManagedGlobally>
-              {`The system policy applies to every project; project overrides are disabled.${
-                hasOverride ? " Saved override rules are kept and re-apply automatically if global enforcement is disabled." : ""
-              }`}
-            </ManagedGlobally>
-            <Collapsible open={showRules} onOpenChange={setShowRules}>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="w-full justify-between">
-                  <span className="text-sm">{showRules ? "Hide" : "Show"} rules and audit history</span>
-                  {showRules ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-6 pt-4">{rulesAndHistory}</CollapsibleContent>
-            </Collapsible>
-          </>
-        ) : rulesAndHistory}
+        {lockedByAdmin
+          ? <ManagedGloballyRules hasOverride={hasOverride}>{rulesAndHistory}</ManagedGloballyRules>
+          : rulesAndHistory}
       </CardContent>
     </Card>
+  );
+}
+
+function ManagedGloballyRules({ hasOverride, children }: Readonly<{ hasOverride: boolean; children: ReactNode }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ManagedGlobally>
+        {`The system policy applies to every project; project overrides are disabled.${
+          hasOverride ? " Saved override rules are kept and re-apply automatically if global enforcement is disabled." : ""
+        }`}
+      </ManagedGlobally>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="sm" className="w-full justify-between">
+            <span className="text-sm">{open ? "Hide" : "Show"} rules and audit history</span>
+            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-6 pt-4">{children}</CollapsibleContent>
+      </Collapsible>
+    </>
   );
 }
