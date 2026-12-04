@@ -1,3 +1,11 @@
+# Release 1.9.68
+
+## 📦 Build & CI
+
+- chore(release): 1.9.68 — unified filter UI (dropdown panels everywhere), webhook dialog fits the screen (#0)
+
+
+
 # Release 1.9.67
 
 ## 🚀 Features
