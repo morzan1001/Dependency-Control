@@ -15,7 +15,14 @@ def _vuln(fid, maturity, epss, *, in_kev=False, reachable=None, sev="HIGH"):
         details["epss_score"] = epss
     if maturity is not None:
         details["exploit_maturity"] = maturity
-    return {"_id": fid, "scan_id": SCAN, "type": "vulnerability", "severity": sev, "reachable": reachable, "details": details}
+    return {
+        "_id": fid,
+        "scan_id": SCAN,
+        "type": "vulnerability",
+        "severity": sev,
+        "reachable": reachable,
+        "details": details,
+    }
 
 
 # Rollup bands set to agree with epss, as enrichment produces them for unwaived findings.
@@ -39,6 +46,7 @@ async def _count(query):
 
 
 # --- query shape ---
+
 
 def test_maturity_equality_implies_vulnerability():
     q = _build_scan_findings_match(SCAN, maturity="active")
@@ -67,6 +75,7 @@ def test_deprioritized_shape_does_not_clobber_search_or():
 
 
 # --- parity: filter count == what the views show ---
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("band", ["weaponized", "active", "high", "medium", "low", "unknown"])
@@ -109,6 +118,7 @@ async def test_epss_low_excludes_findings_without_a_score():
 
 
 # --- vulnerability-only filters under a category ---
+
 
 async def _count_in(docs, query):
     db = FakeDatabase()

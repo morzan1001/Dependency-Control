@@ -41,9 +41,15 @@ describe('findingsFilterProps and activeFilterCount', () => {
     expect(activeFilterCount(query, 'overview')).toBe(2)
   })
 
+  it('accepts a severity in any case, as the backend does', () => {
+    expect(findingsFilterProps(params('severity=critical'), 'overview').filters).toEqual({ severity: 'CRITICAL' })
+    expect(activeFilterCount(params('severity=critical'), 'overview')).toBe(1)
+  })
+
   it('ignores a value the field does not offer', () => {
     expect(findingsFilterProps(params('epss=bogus&severity=SPICY'), 'overview').filters).toEqual({})
     expect(activeFilterCount(params('epss=bogus'), 'overview')).toBe(0)
+    expect(findingsFilterProps(params('severity=all_except_info'), 'overview').filters).toEqual({})
   })
 
   it('maps dependencies, license category and git history', () => {

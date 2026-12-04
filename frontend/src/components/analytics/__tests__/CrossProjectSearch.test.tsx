@@ -72,7 +72,9 @@ describe("CrossProjectSearch filter panel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
     fireEvent.change(screen.getByPlaceholderText("e.g., 1.0.0"), { target: { value: "4.17" } });
 
-    expect(screen.getByRole("button", { name: /Filters/ })).toHaveTextContent("1");
+    const toggle = screen.getByRole("button", { name: /Filters/ });
+    expect(document.getElementById(toggle.getAttribute("aria-controls") ?? "")).not.toBeNull();
+    expect(toggle).toHaveTextContent("1");
     fireEvent.click(screen.getByRole("button", { name: /Clear all/ }));
 
     expect(screen.getByPlaceholderText("e.g., 1.0.0")).toHaveValue("");

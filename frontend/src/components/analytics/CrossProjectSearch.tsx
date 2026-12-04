@@ -32,6 +32,7 @@ interface CrossProjectSearchProps {
 }
 
 const CROSS_PROJECT_SKELETON_IDS = ['cps1', 'cps2', 'cps3', 'cps4', 'cps5']
+const FILTER_PANEL_ID = 'dependency-search-filters'
 
 const SOURCE_OPTIONS = ['image', 'file', 'directory'].map((sourceType) => {
   const { icon: Icon, label, color } = getSourceInfo(sourceType)!
@@ -119,8 +120,12 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
               Search for dependencies across all your projects with advanced filters
             </CardDescription>
           </div>
-          <FilterToggleButton open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeFilterCount} />
-
+          <FilterToggleButton
+            open={showFilters}
+            onToggle={() => setShowFilters(!showFilters)}
+            activeCount={activeFilterCount}
+            controls={FILTER_PANEL_ID}
+          />
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -136,7 +141,7 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
         </div>
 
         {showFilters && (
-          <FilterPanel activeCount={activeFilterCount} onClearAll={clearFilters}>
+          <FilterPanel id={FILTER_PANEL_ID} activeCount={activeFilterCount} onClearAll={clearFilters}>
             <div className="grid gap-2">
               <Label htmlFor="dependency-search-version">Version</Label>
               <Input

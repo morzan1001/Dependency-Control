@@ -2,7 +2,7 @@ import type { FilterOption } from '@/components/filters/FilterSelect'
 import { SEVERITY_ORDER } from '@/lib/finding-utils'
 import type { ScanFindingsParams } from '@/types/scan'
 
-export type ScanFilterKey = 'severity' | 'priority' | 'epss' | 'maturity' | 'dependencies' | 'waived' | 'license' | 'history'
+type ScanFilterKey = 'severity' | 'priority' | 'epss' | 'maturity' | 'dependencies' | 'waived' | 'license' | 'history'
 
 export interface ScanFilterField {
   readonly key: ScanFilterKey
@@ -24,7 +24,7 @@ export interface FindingsFilterProps {
   hideHistoricalSecrets?: boolean
 }
 
-// "All except Info" is the hide_info filter, kept in its own param so it can never sit beside a severity.
+// "All except Info" is the hide_info filter, not a severity, so it lives in its own param; a severity wins if a URL holds both.
 const ALL_EXCEPT_INFO = 'all_except_info'
 const INFO_PARAM = 'info'
 const VULNERABILITY_TABS = ['overview', 'security']
@@ -116,8 +116,10 @@ export function applicableFields(tab: string): readonly ScanFilterField[] {
 }
 
 export function fieldValue(params: URLSearchParams, field: ScanFilterField): string | undefined {
-  const value = params.get(field.param)
-  if (value !== null && value !== ALL_EXCEPT_INFO && field.options.some((option) => option.value === value)) return value
+  const raw = params.get(field.param)
+  // The backend matches severity case-insensitively, so a hand-written ?severity=critical keeps working.
+  const value = field.key === 'severity' ? raw?.toUpperCase() : raw
+  if (value != null && field.options.some((option) => option.value === value)) return value
   if (field.key === 'severity' && params.get(INFO_PARAM) === 'hide') return ALL_EXCEPT_INFO
   return undefined
 }
