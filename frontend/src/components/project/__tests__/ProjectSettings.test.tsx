@@ -643,7 +643,7 @@ describe('ProjectSettings notifications', () => {
     renderSettings(githubProject())
 
     expect(
-      screen.getByText('Project default for members who set no filter in their profile. While settings are enforced, it applies to everyone.'),
+      screen.getByText('Project default for members who set no filter in their profile. While settings are enforced, a filter set here applies to everyone.'),
     ).toBeInTheDocument()
   })
 })

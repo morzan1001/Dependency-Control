@@ -649,7 +649,7 @@ export function ProjectSettings({ project, projectId, user }: Readonly<ProjectSe
                 value={alertFilter}
                 onChange={setAlertFilter}
                 disabled={!isAdmin}
-                hint="Project default for members who set no filter in their profile. While settings are enforced, it applies to everyone."
+                hint="Project default for members who set no filter in their profile. While settings are enforced, a filter set here applies to everyone."
             />
             {(isMember || isAdmin) && (
                 <Button

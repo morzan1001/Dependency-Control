@@ -229,8 +229,8 @@ class ProjectNotificationSettings(BaseModel):
     )
     notification_filter: NotificationFilter | None = Field(
         None,
-        description="Default vulnerability-alert filter for members without their own (project admins only; "
-        "omit to keep, null or empty to clear)",
+        description="Default vulnerability-alert filter for members without their own; once set, it applies to every "
+        "member while settings are enforced (project admins only; omit to keep, null or empty to clear)",
     )
 
 
