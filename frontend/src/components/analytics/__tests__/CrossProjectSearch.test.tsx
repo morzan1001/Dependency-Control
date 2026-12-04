@@ -57,6 +57,29 @@ describe("CrossProjectSearch version filter", () => {
   });
 });
 
+describe("CrossProjectSearch filter panel", () => {
+  it("counts the active filters on the toggle and clears them all", () => {
+    search.mockResolvedValue({ items: [], total: 0, page: 1, size: 50, pages: 1 });
+    vi.mocked(analyticsApi.getDependencyTypes).mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CrossProjectSearch />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    fireEvent.change(screen.getByPlaceholderText("e.g., 1.0.0"), { target: { value: "4.17" } });
+
+    expect(screen.getByRole("button", { name: /Filters/ })).toHaveTextContent("1");
+    fireEvent.click(screen.getByRole("button", { name: /Clear all/ }));
+
+    expect(screen.getByPlaceholderText("e.g., 1.0.0")).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Filters/ })).not.toHaveTextContent(/\d/);
+  });
+});
+
 describe("CrossProjectSearch load error", () => {
   it("says the search failed instead of reporting no packages, and retries it", async () => {
     search.mockReset();

@@ -14,14 +14,9 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { ProjectCombobox } from '@/components/ui/project-combobox'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Search, Package, Filter, X } from 'lucide-react'
+import { FilterPanel, FilterToggleButton } from '@/components/filters/FilterPanel'
+import { FilterSelect } from '@/components/filters/FilterSelect'
+import { Search, Package } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useInfiniteRows } from '@/hooks/use-infinite-rows'
@@ -38,12 +33,25 @@ interface CrossProjectSearchProps {
 
 const CROSS_PROJECT_SKELETON_IDS = ['cps1', 'cps2', 'cps3', 'cps4', 'cps5']
 
+const SOURCE_OPTIONS = ['image', 'file', 'directory'].map((sourceType) => {
+  const { icon: Icon, label, color } = getSourceInfo(sourceType)!
+  return {
+    value: sourceType,
+    label: (
+      <div className="flex items-center gap-2">
+        <Icon className={`h-4 w-4 ${color}`} />
+        {label}
+      </div>
+    ),
+  }
+})
+
 export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSearchProps>) {
   const [query, setQuery] = useState('')
   const [version, setVersion] = useState('')
-  const [selectedType, setSelectedType] = useState<string>('__all__')
-  const [selectedSourceType, setSelectedSourceType] = useState<string>('__all__')
-  const [hasVulnerabilities, setHasVulnerabilities] = useState<string>('__all__')
+  const [selectedType, setSelectedType] = useState<string | undefined>()
+  const [selectedSourceType, setSelectedSourceType] = useState<string | undefined>()
+  const [hasVulnerabilities, setHasVulnerabilities] = useState<string | undefined>()
   const [selectedProject, setSelectedProject] = useState('')
   const [showFilters, setShowFilters] = useState(false)
 
@@ -68,9 +76,9 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
     queryFn: async ({ pageParam = 0 }) => {
       return analyticsApi.searchDependenciesAdvanced(debouncedQuery, {
         version: debouncedVersion || undefined,
-        type: selectedType === '__all__' ? undefined : selectedType,
-        source_type: selectedSourceType === '__all__' ? undefined : selectedSourceType,
-        has_vulnerabilities: hasVulnerabilities === '__all__' ? undefined : hasVulnerabilities === 'true',
+        type: selectedType,
+        source_type: selectedSourceType,
+        has_vulnerabilities: hasVulnerabilities === undefined ? undefined : hasVulnerabilities === 'true',
         project_ids: selectedProject ? [selectedProject] : undefined,
         skip: pageParam,
         limit: DEFAULT_PAGE_SIZE,
@@ -93,13 +101,13 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
 
   const clearFilters = () => {
     setVersion('')
-    setSelectedType('__all__')
-    setSelectedSourceType('__all__')
-    setHasVulnerabilities('__all__')
+    setSelectedType(undefined)
+    setSelectedSourceType(undefined)
+    setHasVulnerabilities(undefined)
     setSelectedProject('')
   }
 
-  const hasActiveFilters = version || selectedType !== '__all__' || selectedSourceType !== '__all__' || hasVulnerabilities !== '__all__' || selectedProject !== ''
+  const activeFilterCount = [version, selectedType, selectedSourceType, hasVulnerabilities, selectedProject].filter(Boolean).length
 
   return (
     <Card>
@@ -111,19 +119,8 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
               Search for dependencies across all your projects with advanced filters
             </CardDescription>
           </div>
-          <Button
-            variant={showFilters ? "default" : "outline"}
-            size="sm"
-            type="button"
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters(!showFilters)}
-          >
-            <Filter className="h-4 w-4 mr-2" />
-            Filters
-            {hasActiveFilters && (
-              <Badge variant="secondary" className="ml-2">Active</Badge>
-            )}
-          </Button>
+          <FilterToggleButton open={showFilters} onToggle={() => setShowFilters(!showFilters)} activeCount={activeFilterCount} />
+
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -139,89 +136,48 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
         </div>
 
         {showFilters && (
-          <div className="p-4 border rounded-lg bg-muted/50 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="font-medium">Filters</h4>
-              {hasActiveFilters && (
-                <Button variant="ghost" size="sm" type="button" onClick={clearFilters}>
-                  <X className="h-4 w-4 mr-1" />
-                  Clear all
-                </Button>
-              )}
+          <FilterPanel activeCount={activeFilterCount} onClearAll={clearFilters}>
+            <div className="grid gap-2">
+              <Label htmlFor="dependency-search-version">Version</Label>
+              <Input
+                id="dependency-search-version"
+                placeholder="e.g., 1.0.0"
+                value={version}
+                onChange={(e) => setVersion(e.target.value)}
+              />
             </div>
-            
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
-              <div className="space-y-2">
-                <Label htmlFor="dependency-search-version">Version</Label>
-                <Input
-                  id="dependency-search-version"
-                  placeholder="e.g., 1.0.0"
-                  value={version}
-                  onChange={(e) => setVersion(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dependency-search-type">Package Type</Label>
-                <Select value={selectedType} onValueChange={setSelectedType}>
-                  <SelectTrigger id="dependency-search-type">
-                    <SelectValue placeholder="All types" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All types</SelectItem>
-                    {types?.map((t: string) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dependency-search-source">Source</Label>
-                <Select value={selectedSourceType} onValueChange={setSelectedSourceType}>
-                  <SelectTrigger id="dependency-search-source">
-                    <SelectValue placeholder="All sources" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All sources</SelectItem>
-                    {['image', 'file', 'directory'].map((sourceType) => {
-                      const { icon: Icon, label, color } = getSourceInfo(sourceType)!
-                      return (
-                        <SelectItem key={sourceType} value={sourceType}>
-                          <div className="flex items-center gap-2">
-                            <Icon className={`h-4 w-4 ${color}`} />
-                            {label}
-                          </div>
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dependency-search-vulnerable">Vulnerability Status</Label>
-                <Select 
-                  value={hasVulnerabilities} 
-                  onValueChange={setHasVulnerabilities}
-                >
-                  <SelectTrigger id="dependency-search-vulnerable">
-                    <SelectValue placeholder="All" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All packages</SelectItem>
-                    <SelectItem value="true">With vulnerabilities</SelectItem>
-                    <SelectItem value="false">Without vulnerabilities</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dependency-search-project">Project</Label>
-                <ProjectCombobox id="dependency-search-project" value={selectedProject} onValueChange={setSelectedProject} />
-              </div>
+            <FilterSelect
+              id="dependency-search-type"
+              label="Package Type"
+              allLabel="All types"
+              options={(types ?? []).map((t: string) => ({ value: t, label: t }))}
+              value={selectedType}
+              onValueChange={setSelectedType}
+            />
+            <FilterSelect
+              id="dependency-search-source"
+              label="Source"
+              allLabel="All sources"
+              options={SOURCE_OPTIONS}
+              value={selectedSourceType}
+              onValueChange={setSelectedSourceType}
+            />
+            <FilterSelect
+              id="dependency-search-vulnerable"
+              label="Vulnerability Status"
+              allLabel="All packages"
+              options={[
+                { value: 'true', label: 'With vulnerabilities' },
+                { value: 'false', label: 'Without vulnerabilities' },
+              ]}
+              value={hasVulnerabilities}
+              onValueChange={setHasVulnerabilities}
+            />
+            <div className="grid gap-2">
+              <Label htmlFor="dependency-search-project">Project</Label>
+              <ProjectCombobox id="dependency-search-project" value={selectedProject} onValueChange={setSelectedProject} />
             </div>
-          </div>
+          </FilterPanel>
         )}
 
         <div ref={parentRef}>
@@ -326,7 +282,7 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                 <Package className="h-12 w-12 mb-4" />
                 <p>No packages found matching "{query}"</p>
-                {hasActiveFilters && (
+                {activeFilterCount > 0 && (
                   <Button variant="link" onClick={clearFilters}>
                     Try clearing filters
                   </Button>
