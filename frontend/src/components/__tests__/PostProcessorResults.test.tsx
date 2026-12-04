@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect } from "vitest";
 import { EPSSKEVResults, ReachabilityResults } from "../PostProcessorResults";
 import type { EPSSKEVSummary } from "../PostProcessorResults";
@@ -44,7 +45,6 @@ describe("EPSSKEVResults exploit maturity bars", () => {
 });
 
 describe("EPSSKEVResults deep links", () => {
-  const { MemoryRouter } = require("react-router-dom");
   const linked = { ...baseData, epss_scores: { high: 2, medium: 1, low: 3 } };
 
   it("links maturity rows and EPSS cards to the scan findings, including waived", () => {

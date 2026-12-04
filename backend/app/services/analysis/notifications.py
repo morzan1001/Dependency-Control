@@ -125,13 +125,13 @@ def _build_fix_available_message(project_name: str, items: list[dict[str, Any]],
     body = "\n".join(lines)
     if len(items) > _TOP_VULNS_SHOWN:
         body += f"\n… and {len(items) - _TOP_VULNS_SHOWN} more."
-    message = f"{len(items)} vulnerability fix(es) are now available for {project_name}.\n{body}\n\nView full report: {link}"
+    message = (
+        f"{len(items)} vulnerability fix(es) are now available for {project_name}.\n{body}\n\nView full report: {link}"
+    )
     return f"Fixes Available: {project_name}", message
 
 
-async def _announce_fix_available(
-    db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]]
-) -> None:
+async def _announce_fix_available(db: Database, scan_id: str, project: Project, findings: list[dict[str, Any]]) -> None:
     """Alert when a vulnerability gained a fix the previous scan on this branch did not have."""
     try:
         previous = await _previous_scan_vuln_findings(db, scan_id, project)
@@ -142,7 +142,10 @@ async def _announce_fix_available(
             return
         items = [_fixable_summary(f) for f in fixable]
         fingerprint = sorted({(item["cve"], item["component"], item["fixed_version"]) for item in items})
-        if await _announcement_revision(db, scan_id, NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE, fingerprint) is None:
+        if (
+            await _announcement_revision(db, scan_id, NOTIFICATION_EVENT_VULNERABILITY_FIX_AVAILABLE, fingerprint)
+            is None
+        ):
             return
         finding_views = [finding_view(f) for f in fixable]
         await webhook_service.trigger_fix_available(

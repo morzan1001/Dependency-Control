@@ -312,7 +312,9 @@ async def clear_team_github_binding(
         raise HTTPException(status_code=404, detail=_MSG_TEAM_NOT_FOUND)
 
     key = team_binding_key(TEAM_SOURCE_GITHUB, instance_id, external_id)
-    if not await team_repo.remove_binding_by_key(team_id, key, team_member_source(TEAM_SOURCE_GITHUB, instance_id, external_id)):
+    if not await team_repo.remove_binding_by_key(
+        team_id, key, team_member_source(TEAM_SOURCE_GITHUB, instance_id, external_id)
+    ):
         raise HTTPException(status_code=404, detail=f"This team holds no GitHub binding {key}")
 
     logger.info(

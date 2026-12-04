@@ -40,7 +40,9 @@ def _resolving(*sockaddrs, seen: list[str] | None = None):
 
 class TestMinSeverityValidation:
     def test_known_severity_is_normalized_to_upper(self):
-        assert WebhookCreate(url="https://e.com/h", events=["scan.completed"], min_severity="high").min_severity == "HIGH"
+        assert (
+            WebhookCreate(url="https://e.com/h", events=["scan.completed"], min_severity="high").min_severity == "HIGH"
+        )
 
     def test_none_is_accepted_and_clears_the_filter(self):
         assert WebhookUpdate(min_severity=None).min_severity is None

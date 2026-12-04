@@ -38,11 +38,15 @@ async def test_add_github_binding_appends_second_on_same_instance():
     db = FakeDatabase()
     repo = TeamRepository(db)
     await repo.create(
-        Team(id="t-sparks", name="Sparks",
-             bindings=[GitHubTeamBinding(instance_id="gh-1", org="ecom", external_id=13317013, slug="team-sparks")])
+        Team(
+            id="t-sparks",
+            name="Sparks",
+            bindings=[GitHubTeamBinding(instance_id="gh-1", org="ecom", external_id=13317013, slug="team-sparks")],
+        )
     )
     await repo.add_github_binding(
-        "t-sparks", GitHubTeamBinding(instance_id="gh-1", org="content", external_id=3995205, slug="team-sparks").model_dump()
+        "t-sparks",
+        GitHubTeamBinding(instance_id="gh-1", org="content", external_id=3995205, slug="team-sparks").model_dump(),
     )
     stored = await repo.get_raw_by_id("t-sparks")
     assert sorted(b["key"] for b in stored["bindings"]) == ["github:gh-1:13317013", "github:gh-1:3995205"]
@@ -53,8 +57,7 @@ async def test_add_github_binding_updates_in_place_without_duplicate():
     db = FakeDatabase()
     repo = TeamRepository(db)
     await repo.create(
-        Team(id="t", name="T",
-             bindings=[GitHubTeamBinding(instance_id="gh-1", org="ecom", external_id=42, slug="old")])
+        Team(id="t", name="T", bindings=[GitHubTeamBinding(instance_id="gh-1", org="ecom", external_id=42, slug="old")])
     )
     await repo.add_github_binding(
         "t", GitHubTeamBinding(instance_id="gh-1", org="ecom", external_id=42, slug="new").model_dump()

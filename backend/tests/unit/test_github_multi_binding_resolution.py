@@ -25,9 +25,7 @@ def _sparks_two_orgs() -> dict:
 def test_repo_resolves_team_via_its_org_binding_not_the_other_org():
     service = _service()
     team = _sparks_two_orgs()
-    addressed = service._address_bound_teams(
-        "content", "repo", [team], {3995205: "team-sparks"}, [3995205], set()
-    )
+    addressed = service._address_bound_teams("content", "repo", [team], {3995205: "team-sparks"}, [3995205], set())
     assert [(h.team_id, h.slug) for h in addressed] == [(3995205, "team-sparks")]
 
 

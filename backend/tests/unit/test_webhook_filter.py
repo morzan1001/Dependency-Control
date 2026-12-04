@@ -26,15 +26,25 @@ async def _dispatch(webhooks, finding_views):
         patch.object(webhook_service, "_send_webhook", new=fake_send),
     ):
         await webhook_service.trigger_vulnerability_found(
-            db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
-            critical_count=1, high_count=1, kev_count=0, high_epss_count=0, priority_count=2,
-            top_vulnerabilities=[], finding_views=finding_views,
+            db=AsyncMock(),
+            scan_id="s",
+            project_id="p",
+            project_name="P",
+            critical_count=1,
+            high_count=1,
+            kev_count=0,
+            high_epss_count=0,
+            priority_count=2,
+            top_vulnerabilities=[],
+            finding_views=finding_views,
         )
     return sent
 
 
 def test_webhook_create_and_response_carry_filter_fields():
-    c = WebhookCreate(url="https://e.com/h", events=["vulnerability.found"], min_severity="CRITICAL", only_with_fix=True)
+    c = WebhookCreate(
+        url="https://e.com/h", events=["vulnerability.found"], min_severity="CRITICAL", only_with_fix=True
+    )
     d = c.model_dump()
     assert d["min_severity"] == "CRITICAL" and d["only_with_fix"] is True
     resp = WebhookResponse.model_validate(_wh("w", min_severity="HIGH", only_with_fix=True))

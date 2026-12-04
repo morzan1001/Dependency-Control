@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect } from "vitest";
 import { ThreatIntelligenceDashboard } from "../ThreatIntelligenceDashboard";
 
@@ -119,7 +120,6 @@ describe("ThreatIntelligenceDashboard actionable counts", () => {
 
 describe("ThreatIntelligenceDashboard deep links", () => {
   it("links prioritized tiles to the matching findings when project/scan ids are given", () => {
-    const { MemoryRouter } = require("react-router-dom");
     render(
       <MemoryRouter>
         <ThreatIntelligenceDashboard
@@ -136,7 +136,6 @@ describe("ThreatIntelligenceDashboard deep links", () => {
   });
 
   it("links the deprioritized tile and the EPSS rows", () => {
-    const { MemoryRouter } = require("react-router-dom");
     render(
       <MemoryRouter>
         <ThreatIntelligenceDashboard

@@ -278,7 +278,9 @@ class TestTeamMemberWrite:
         )
 
         assert "members" not in repo.update_with_binding.await_args.args[1]
-        assert _written_subset(repo) == MemberSubset(_OWN_PAY, [{"user_id": "u-gh", "role": "member", "source": _OWN_PAY}])
+        assert _written_subset(repo) == MemberSubset(
+            _OWN_PAY, [{"user_id": "u-gh", "role": "member", "source": _OWN_PAY}]
+        )
 
     @pytest.mark.asyncio
     async def test_the_subset_the_write_names_is_this_instances_and_no_other(self):
@@ -628,7 +630,9 @@ class TestSyncTeamFromGithub:
         service = _service()
         team_repo = _team_repo(_bound("t-pay", 4711))
 
-        with _sync_stubs(service, team_repo, org_teams=[_PLATFORM, _ENGINEERING, _NESTED], access={"payments": True}) as stubs:
+        with _sync_stubs(
+            service, team_repo, org_teams=[_PLATFORM, _ENGINEERING, _NESTED], access={"payments": True}
+        ) as stubs:
             result = await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids={"t-pay"})
 
         assert result == TeamSyncResult(None)
@@ -749,7 +753,9 @@ class TestSyncTeamFromGithub:
         with _sync_stubs(service, team_repo, access={"payments": True}):
             await service.sync_team_from_github(MagicMock(), "acme/widgets", current_owner_ids=set())
 
-        assert _written_subset(team_repo) == MemberSubset(_OWN_PAY, [{"user_id": "u-1", "role": "admin", "source": _OWN_PAY}])
+        assert _written_subset(team_repo) == MemberSubset(
+            _OWN_PAY, [{"user_id": "u-1", "role": "admin", "source": _OWN_PAY}]
+        )
 
     @pytest.mark.asyncio
     async def test_an_exception_is_swallowed_and_reports_nothing_determined(self):

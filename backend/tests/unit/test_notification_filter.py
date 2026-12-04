@@ -10,17 +10,27 @@ from app.services.analysis.engine import _ANNOUNCED_FINDING_PROJECTION
 def _proj_finding(severity, *, in_kev=False, epss=None, reachable=None, fixed=None):
     # Announce-projection shape: only the projected fields exist.
     return {
-        "type": "vulnerability", "component": "pkg", "version": "1.0", "severity": severity,
+        "type": "vulnerability",
+        "component": "pkg",
+        "version": "1.0",
+        "severity": severity,
         "reachable": reachable,
         "details": {
-            "in_kev": in_kev, "epss_score": epss,
+            "in_kev": in_kev,
+            "epss_score": epss,
             "vulnerabilities": [{"id": "CVE-1", "severity": severity, "fixed_version": fixed}],
         },
     }
 
 
 def test_projection_includes_filter_fields():
-    for key in ("severity", "reachable", "details.in_kev", "details.epss_score", "details.vulnerabilities.fixed_version"):
+    for key in (
+        "severity",
+        "reachable",
+        "details.in_kev",
+        "details.epss_score",
+        "details.vulnerabilities.fixed_version",
+    ):
         assert key in _ANNOUNCED_FINDING_PROJECTION, key
 
 
@@ -55,5 +65,7 @@ def test_only_actionable_and_only_with_fix_and_compose():
 
 def test_empty_filter_matches_anything():
     assert finding_matches({"severity": "LOW", "actionable": False, "has_fix": False}, NotificationFilter()) is True
-    assert any_finding_matches([{"severity": "LOW", "actionable": False, "has_fix": False}], NotificationFilter()) is True
+    assert (
+        any_finding_matches([{"severity": "LOW", "actionable": False, "has_fix": False}], NotificationFilter()) is True
+    )
     assert any_finding_matches([], NotificationFilter()) is False

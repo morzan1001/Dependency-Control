@@ -153,7 +153,9 @@ class WebhookUpdate(BaseModel):
     only_with_fix: bool | None = None
     webhook_type: WebhookType | None = None
 
-    _not_null = field_validator("url", "events", "is_active", "only_actionable", "only_with_fix", "webhook_type")(reject_null)
+    _not_null = field_validator("url", "events", "is_active", "only_actionable", "only_with_fix", "webhook_type")(
+        reject_null
+    )
 
 
 class WebhookResponse(BaseModel):

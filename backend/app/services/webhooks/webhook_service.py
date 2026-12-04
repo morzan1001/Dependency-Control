@@ -74,7 +74,7 @@ def webhook_filter_for(webhook: Webhook) -> NotificationFilter:
     )
 
 
-def _finding_webhook_filter(finding_views: list[dict[str, Any]]):
+def _finding_webhook_filter(finding_views: list[dict[str, Any]]) -> Callable[[Webhook], bool]:
     """Keep only webhooks whose filter matches a finding in this scan."""
     return lambda webhook: any_finding_matches(finding_views, webhook_filter_for(webhook))
 

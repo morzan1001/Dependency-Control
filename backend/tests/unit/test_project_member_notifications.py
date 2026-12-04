@@ -161,7 +161,8 @@ async def test_a_member_filter_drops_an_alert_whose_findings_miss_its_minimum_se
     await _seed_user(db, "u-strict", prefs={_EVENT: ["email"]}, nfilter={"min_severity": "CRITICAL"})
     await _seed_user(db, "u-open", prefs={_EVENT: ["email"]})
     project = Project(
-        id="p", name="p",
+        id="p",
+        name="p",
         members=[ProjectMember(user_id="u-strict"), ProjectMember(user_id="u-open")],
     )
 

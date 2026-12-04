@@ -66,7 +66,16 @@ async def _vulnerability_payload() -> dict:
     top = {"id": "CVE-2021-44228", "severity": "CRITICAL", "package": "log4j-core", "version": "2.14.1", "in_kev": True}
     _event, payload = await delivered(
         webhook_service.trigger_vulnerability_found(
-            MagicMock(), "scan-abc", "proj-1", "TestProject", 1, 0, 1, 0, 1, [top],
+            MagicMock(),
+            "scan-abc",
+            "proj-1",
+            "TestProject",
+            1,
+            0,
+            1,
+            0,
+            1,
+            [top],
             finding_views=[{"severity": "CRITICAL", "actionable": True, "has_fix": False}],
         )
     )
@@ -296,7 +305,9 @@ class TestNonBlockingSemantics:
                 id="scan",
             ),
             pytest.param(
-                lambda s: s.trigger_vulnerability_found(MagicMock(), "s1", "p1", "P", 1, 0, 0, 0, 1, [], finding_views=[]),
+                lambda s: s.trigger_vulnerability_found(
+                    MagicMock(), "s1", "p1", "P", 1, 0, 0, 0, 1, [], finding_views=[]
+                ),
                 id="vuln",
             ),
             pytest.param(lambda s: s.trigger_analysis_failed(MagicMock(), "s1", "p1", "P", "boom"), id="failed"),

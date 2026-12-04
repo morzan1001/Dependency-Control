@@ -8,7 +8,9 @@ from app.services.webhooks import webhook_service
 
 
 def _wh(wid: str, only_actionable: bool) -> Webhook:
-    return Webhook(id=wid, url="https://example.com/hook", events=["vulnerability.found"], only_actionable=only_actionable)
+    return Webhook(
+        id=wid, url="https://example.com/hook", events=["vulnerability.found"], only_actionable=only_actionable
+    )
 
 
 def test_webhook_create_carries_only_actionable():
@@ -17,7 +19,10 @@ def test_webhook_create_carries_only_actionable():
 
 
 def test_webhook_only_actionable_defaults_false():
-    assert WebhookCreate(url="https://example.com/h", events=["vulnerability.found"]).model_dump()["only_actionable"] is False
+    assert (
+        WebhookCreate(url="https://example.com/h", events=["vulnerability.found"]).model_dump()["only_actionable"]
+        is False
+    )
     assert Webhook(url="https://example.com/h", events=["x"]).only_actionable is False
 
 
@@ -40,9 +45,17 @@ async def test_only_actionable_webhook_skipped_when_no_actionable():
         patch.object(webhook_service, "_send_webhook", new=fake_send),
     ):
         await webhook_service.trigger_vulnerability_found(
-            db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
-            critical_count=1, high_count=0, kev_count=0, high_epss_count=0, priority_count=1,
-            top_vulnerabilities=[], finding_views=[{"severity": "CRITICAL", "actionable": False, "has_fix": False}],
+            db=AsyncMock(),
+            scan_id="s",
+            project_id="p",
+            project_name="P",
+            critical_count=1,
+            high_count=0,
+            kev_count=0,
+            high_epss_count=0,
+            priority_count=1,
+            top_vulnerabilities=[],
+            finding_views=[{"severity": "CRITICAL", "actionable": False, "has_fix": False}],
         )
     assert sent == ["plain"]
 
@@ -61,8 +74,16 @@ async def test_only_actionable_webhook_sent_when_actionable_present():
         patch.object(webhook_service, "_send_webhook", new=fake_send),
     ):
         await webhook_service.trigger_vulnerability_found(
-            db=AsyncMock(), scan_id="s", project_id="p", project_name="P",
-            critical_count=1, high_count=0, kev_count=1, high_epss_count=0, priority_count=1,
-            top_vulnerabilities=[], finding_views=[{"severity": "CRITICAL", "actionable": True, "has_fix": False}],
+            db=AsyncMock(),
+            scan_id="s",
+            project_id="p",
+            project_name="P",
+            critical_count=1,
+            high_count=0,
+            kev_count=1,
+            high_epss_count=0,
+            priority_count=1,
+            top_vulnerabilities=[],
+            finding_views=[{"severity": "CRITICAL", "actionable": True, "has_fix": False}],
         )
     assert sorted(sent) == ["plain", "strict"]

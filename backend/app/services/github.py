@@ -509,8 +509,12 @@ class GitHubService(GitProviderService[GitHubInstance, GitHubOIDCPayload]):
         team_members: list[TeamMember] | None,
     ) -> None:
         """None team_members leaves members alone without blocking the rename, since few logins resolve."""
-        binding = next(
-            (b for b in team.get("bindings") or [] if b.get("provider") == "github" and b.get("external_id") == holder.team_id),
+        binding: dict[str, Any] = next(
+            (
+                b
+                for b in team.get("bindings") or []
+                if b.get("provider") == "github" and b.get("external_id") == holder.team_id
+            ),
             {},
         )
         # The binding is the numeric team id, so a renamed slug or organisation has to follow it.
