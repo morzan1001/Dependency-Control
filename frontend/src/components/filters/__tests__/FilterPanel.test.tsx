@@ -78,6 +78,20 @@ describe('FilterToggleButton', () => {
     expect(button).toHaveTextContent('3')
   })
 
+  it('names the active filters beside it while the panel is closed, and opens the panel from there', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(
+      <FilterToggleButton open={false} activeCount={2} onToggle={onToggle} summary={['EPSS: High (>10%)', 'Waived: Show waived']} />,
+    )
+
+    const summary = screen.getByRole('button', { name: /EPSS: High \(>10%\) · Waived: Show waived/ })
+    fireEvent.click(summary)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+
+    rerender(<FilterToggleButton open activeCount={2} onToggle={onToggle} summary={['EPSS: High (>10%)', 'Waived: Show waived']} />)
+    expect(screen.queryByText(/EPSS: High/)).toBeNull()
+  })
+
   it('shows no count while nothing is active and toggles on click', () => {
     const onToggle = vi.fn()
     render(<FilterToggleButton open={false} activeCount={0} onToggle={onToggle} />)

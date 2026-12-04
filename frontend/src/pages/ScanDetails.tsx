@@ -34,6 +34,7 @@ import { FilterPanel, FilterToggleButton } from '@/components/filters/FilterPane
 import { FilterSelect } from '@/components/filters/FilterSelect'
 import {
   activeFilterCount,
+  activeFilterSummary,
   applicableFields,
   clearFilterParams,
   fieldValue,
@@ -476,6 +477,7 @@ export default function ScanDetails() {
                     onToggle={() => setFiltersOpen((open) => !open)}
                     activeCount={activeFilters}
                     controls={SCAN_FILTER_PANEL_ID}
+                    summary={activeFilterSummary(searchParams, activeTab)}
                 />
             )}
         </div>

@@ -1,4 +1,3 @@
-import type { FilterOption } from '@/components/filters/FilterSelect'
 import { SEVERITY_ORDER } from '@/lib/finding-utils'
 import type { ScanFindingsParams } from '@/types/scan'
 
@@ -9,7 +8,7 @@ export interface ScanFilterField {
   readonly param: string
   readonly label: string
   readonly allLabel: string
-  readonly options: readonly FilterOption[]
+  readonly options: readonly { readonly value: string; readonly label: string }[]
   readonly tabs?: readonly string[]
 }
 
@@ -140,6 +139,14 @@ export function withFieldValue(params: URLSearchParams, field: ScanFilterField, 
 
 export function activeFilterCount(params: URLSearchParams, tab: string): number {
   return applicableFields(tab).filter((field) => fieldValue(params, field) !== undefined).length
+}
+
+export function activeFilterSummary(params: URLSearchParams, tab: string): string[] {
+  return applicableFields(tab).flatMap((field) => {
+    const value = fieldValue(params, field)
+    const option = field.options.find((o) => o.value === value)
+    return option ? [`${field.label}: ${option.label}`] : []
+  })
 }
 
 export function clearFilterParams(params: URLSearchParams): URLSearchParams {

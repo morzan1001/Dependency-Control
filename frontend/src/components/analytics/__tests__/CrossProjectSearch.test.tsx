@@ -80,6 +80,25 @@ describe("CrossProjectSearch filter panel", () => {
     expect(screen.getByPlaceholderText("e.g., 1.0.0")).toHaveValue("");
     expect(screen.getByRole("button", { name: /Filters/ })).not.toHaveTextContent(/\d/);
   });
+
+  it("names the active filters beside the toggle once the panel is closed", () => {
+    search.mockResolvedValue({ items: [], total: 0, page: 1, size: 50, pages: 1 });
+    vi.mocked(analyticsApi.getDependencyTypes).mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CrossProjectSearch />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
+    fireEvent.change(screen.getByPlaceholderText("e.g., 1.0.0"), { target: { value: "4.17" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+
+    expect(screen.getByRole("button", { name: /Version: 4\.17/ })).toBeInTheDocument();
+  });
 });
 
 describe("CrossProjectSearch load error", () => {

@@ -277,6 +277,20 @@ describe('ScanDetails filter panel', () => {
     expect(waivedSectionProps).not.toHaveBeenCalled()
   })
 
+  it('names a filter that becomes active on a tab switch while the panel stays closed', () => {
+    analyzers.active = ['opengrep']
+    renderPage(`${SCAN_PATH}?tab=sast&epss=high`)
+    expect(filtersButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/EPSS: High/)).toBeNull()
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'All Findings' }))
+
+    const summary = screen.getByRole('button', { name: /EPSS: High \(>10%\)/ })
+    expect(lastProps(findingsTableProps).epss).toBe('high')
+    fireEvent.click(summary)
+    expect(screen.getByRole('combobox', { name: 'EPSS' })).toHaveTextContent('High (>10%)')
+  })
+
   it('passes the active filters to the waived section', () => {
     renderPage(`${SCAN_PATH}?severity=HIGH&priority=kev`)
 

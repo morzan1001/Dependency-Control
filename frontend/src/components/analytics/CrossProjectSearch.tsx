@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { analyticsApi } from '@/api/analytics'
 import { AdvancedSearchResult } from '@/types/analytics'
 import { analyticsKeys, useDependencyTypes } from '@/hooks/queries/use-analytics'
+import { useProject } from '@/hooks/queries/use-projects'
 import { useAnalyticsMode } from '@/context/analytics-mode'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -33,6 +34,10 @@ interface CrossProjectSearchProps {
 
 const CROSS_PROJECT_SKELETON_IDS = ['cps1', 'cps2', 'cps3', 'cps4', 'cps5']
 const FILTER_PANEL_ID = 'dependency-search-filters'
+const VULNERABILITY_STATUS_OPTIONS = [
+  { value: 'true', label: 'With vulnerabilities' },
+  { value: 'false', label: 'Without vulnerabilities' },
+]
 
 const SOURCE_OPTIONS = ['image', 'file', 'directory'].map((sourceType) => {
   const { icon: Icon, label, color } = getSourceInfo(sourceType)!
@@ -109,6 +114,14 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
   }
 
   const activeFilterCount = [version, selectedType, selectedSourceType, hasVulnerabilities, selectedProject].filter(Boolean).length
+  const { data: selectedProjectData } = useProject(selectedProject)
+  const filterSummary = [
+    ['Version', version],
+    ['Package Type', selectedType],
+    ['Source', selectedSourceType && getSourceInfo(selectedSourceType)?.label],
+    ['Vulnerability Status', VULNERABILITY_STATUS_OPTIONS.find((o) => o.value === hasVulnerabilities)?.label],
+    ['Project', selectedProject && (selectedProjectData?.name ?? selectedProject)],
+  ].flatMap(([label, value]) => (value ? [`${label}: ${value}`] : []))
 
   return (
     <Card>
@@ -125,6 +138,7 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
             onToggle={() => setShowFilters(!showFilters)}
             activeCount={activeFilterCount}
             controls={FILTER_PANEL_ID}
+            summary={filterSummary}
           />
         </div>
       </CardHeader>
@@ -171,10 +185,7 @@ export function CrossProjectSearch({ onSelectResult }: Readonly<CrossProjectSear
               id="dependency-search-vulnerable"
               label="Vulnerability Status"
               allLabel="All packages"
-              options={[
-                { value: 'true', label: 'With vulnerabilities' },
-                { value: 'false', label: 'Without vulnerabilities' },
-              ]}
+              options={VULNERABILITY_STATUS_OPTIONS}
               value={hasVulnerabilities}
               onValueChange={setHasVulnerabilities}
             />

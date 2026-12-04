@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SCAN_FILTER_FIELDS,
   activeFilterCount,
+  activeFilterSummary,
   applicableFields,
   clearFilterParams,
   filterQueryParams,
@@ -58,6 +59,15 @@ describe('findingsFilterProps and activeFilterCount', () => {
       licenseCategory: 'strong_copyleft',
     })
     expect(findingsFilterProps(params('history=current'), 'secrets').filters).toEqual({ hideHistoricalSecrets: true })
+  })
+})
+
+describe('activeFilterSummary', () => {
+  it('names each filter that applies on the tab with its label and chosen option', () => {
+    const query = params('epss=high&waived=all&info=hide')
+    expect(activeFilterSummary(query, 'overview')).toEqual(['Severity: All except Info', 'EPSS: High (>10%)', 'Waived: Show waived'])
+    expect(activeFilterSummary(query, 'sast')).toEqual(['Severity: All except Info', 'Waived: Show waived'])
+    expect(activeFilterSummary(params(''), 'overview')).toEqual([])
   })
 })
 

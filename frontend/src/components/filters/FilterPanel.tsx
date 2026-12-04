@@ -38,25 +38,43 @@ interface FilterToggleButtonProps {
   readonly onToggle: () => void
   readonly activeCount: number
   readonly controls?: string
+  /** "Label: value" per active filter, shown beside the button while the panel is closed. */
+  readonly summary?: readonly string[]
 }
 
-export function FilterToggleButton({ open, onToggle, activeCount, controls }: FilterToggleButtonProps) {
+export function FilterToggleButton({ open, onToggle, activeCount, controls, summary = [] }: FilterToggleButtonProps) {
+  const summaryText = summary.join(' · ')
   return (
-    <Button
-      variant={open ? 'default' : 'outline'}
-      size="sm"
-      type="button"
-      aria-expanded={open}
-      aria-controls={controls}
-      onClick={onToggle}
-    >
-      <Filter className="h-4 w-4 mr-2" />
-      Filters
-      {activeCount > 0 && (
-        <Badge variant="secondary" className="ml-2">
-          {activeCount}
-        </Badge>
+    <div className="flex min-w-0 items-center gap-2">
+      {!open && summaryText && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={false}
+          aria-controls={controls}
+          title={summaryText}
+          className="min-w-0 truncate rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {summaryText}
+        </button>
       )}
-    </Button>
+      <Button
+        variant={open ? 'default' : 'outline'}
+        size="sm"
+        type="button"
+        aria-expanded={open}
+        aria-controls={controls}
+        onClick={onToggle}
+        className="shrink-0"
+      >
+        <Filter className="h-4 w-4 mr-2" />
+        Filters
+        {activeCount > 0 && (
+          <Badge variant="secondary" className="ml-2">
+            {activeCount}
+          </Badge>
+        )}
+      </Button>
+    </div>
   )
 }
