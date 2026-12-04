@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Info, Lock } from "lucide-react";
+import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import {
   putProjectPolicy, deleteProjectPolicy, getEffectivePolicy,
 } from "@/api/cryptoPolicy";
 import { CryptoPolicyEditor } from "@/components/crypto/CryptoPolicyEditor";
 import { PolicyAuditTimeline } from "@/components/audit/PolicyAuditTimeline";
+import { ManagedGlobally } from "@/components/project/RetentionRescanFields";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { CryptoRule } from "@/types/cryptoPolicy";
 
 interface Props {
@@ -16,6 +20,7 @@ interface Props {
 
 export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
   const qc = useQueryClient();
+  const [showRules, setShowRules] = useState(false);
   const effective = useQuery({
     queryKey: ["crypto-policy", "effective", projectId],
     queryFn: () => getEffectivePolicy(projectId),
@@ -57,6 +62,36 @@ export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
     overrideStatus = `override version ${effective.data.override_version}`;
   }
 
+  const rulesAndHistory = (
+    <>
+      <CryptoPolicyEditor
+        subtitle="Every rule that applies when scanning this project. Edit a system rule to override it; revert or remove to drop the override."
+        initialRules={effective.data.rules}
+        systemRules={effective.data.system_rules}
+        readOnly={!editable}
+        onSave={async (rules) => { await save.mutateAsync(rules); }}
+        onResetOverride={
+          editable && hasOverride
+            ? () => reset.mutate()
+            : undefined
+        }
+      />
+
+      {!canEdit && !lockedByAdmin && (
+        <div className="flex items-center gap-2 p-3 text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-900">
+          <Info className="h-4 w-4 shrink-0" />
+          <p>You need project admin rights to edit overrides.</p>
+        </div>
+      )}
+
+      <PolicyAuditTimeline
+        policyScope="project"
+        projectId={projectId}
+        canRevert={editable}
+      />
+    </>
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -67,42 +102,24 @@ export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {lockedByAdmin && (
-          <div className="flex items-start gap-2 p-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900">
-            <Lock className="h-4 w-4 mt-0.5 shrink-0" />
-            <p>
-              An administrator has enforced the system crypto policy globally.
-              Project overrides are read-only and not applied during scans.
-              Saved override rules are kept on disk and re-apply automatically if the global enforcement is later disabled.
-            </p>
-          </div>
-        )}
-
-        <CryptoPolicyEditor
-          subtitle="Every rule that applies when scanning this project. Edit a system rule to override it; revert or remove to drop the override."
-          initialRules={effective.data.rules}
-          systemRules={effective.data.system_rules}
-          readOnly={!editable}
-          onSave={async (rules) => { await save.mutateAsync(rules); }}
-          onResetOverride={
-            editable && hasOverride
-              ? () => reset.mutate()
-              : undefined
-          }
-        />
-
-        {!canEdit && !lockedByAdmin && (
-          <div className="flex items-center gap-2 p-3 text-sm text-blue-800 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-950/50 dark:text-blue-200 dark:border-blue-900">
-            <Info className="h-4 w-4 shrink-0" />
-            <p>You need project admin rights to edit overrides.</p>
-          </div>
-        )}
-
-        <PolicyAuditTimeline
-          policyScope="project"
-          projectId={projectId}
-          canRevert={editable}
-        />
+        {lockedByAdmin ? (
+          <>
+            <ManagedGlobally>
+              {`The system policy applies to every project; project overrides are disabled.${
+                hasOverride ? " Saved override rules are kept and re-apply automatically if global enforcement is disabled." : ""
+              }`}
+            </ManagedGlobally>
+            <Collapsible open={showRules} onOpenChange={setShowRules}>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm" className="w-full justify-between">
+                  <span className="text-sm">{showRules ? "Hide" : "Show"} rules and audit history</span>
+                  {showRules ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-6 pt-4">{rulesAndHistory}</CollapsibleContent>
+            </Collapsible>
+          </>
+        ) : rulesAndHistory}
       </CardContent>
     </Card>
   );

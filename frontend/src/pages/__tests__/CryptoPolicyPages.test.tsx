@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { deleteProjectPolicy, getEffectivePolicy, getSystemPolicy, putProjectPolicy, putSystemPolicy } from '@/api/cryptoPolicy'
 import { createMutationCache } from '@/lib/mutation-cache'
 import { listProjectAudit, listSystemAudit, revertProjectPolicy, revertSystemPolicy } from '@/api/policyAudit'
+import type { CryptoRule, EffectivePolicy } from '@/types/cryptoPolicy'
 import type { PolicyAuditEntry } from '@/types/policyAudit'
 
 import { CryptoPolicyPage } from '../admin/CryptoPolicyPage'
@@ -123,5 +124,59 @@ describe('project crypto policy override', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Reset all overrides' }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to remove override', { description: 'Network Error' }))
+  })
+})
+
+describe('globally enforced crypto policy', () => {
+  const RULE: CryptoRule = {
+    rule_id: 'weak-md5', name: 'MD5 is weak', description: '', finding_type: 'crypto_weak_algorithm',
+    default_severity: 'HIGH', match_name_patterns: ['md5'], match_curves: [], match_protocol_versions: [],
+    enabled: true, source: 'nist-sp-800-131a', references: [],
+  }
+
+  function mockEffective(patch: Partial<EffectivePolicy>) {
+    vi.mocked(getEffectivePolicy).mockResolvedValue({
+      system_version: 2, override_version: null, override_locked: true, rules: [RULE], system_rules: [RULE], ...patch,
+    })
+  }
+
+  it('shows the managed-globally banner instead of the rules while the system policy is enforced', async () => {
+    mockEffective({})
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit={false} />)
+
+    expect(await screen.findByText(/project overrides are disabled/)).toBeInTheDocument()
+    expect(screen.getByText('Managed Globally')).toBeInTheDocument()
+    expect(screen.queryByText(/Saved override rules are kept/)).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'weak-md5: Enabled' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show rules and audit history' })).toBeInTheDocument()
+  })
+
+  it('reveals the read-only rules and the history on demand', async () => {
+    mockEffective({})
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show rules and audit history' }))
+
+    expect(screen.getByRole('switch', { name: 'weak-md5: Enabled' })).toBeDisabled()
+    expect(await screen.findByText('Added 1 rule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.queryByTitle('Revert to this version')).toBeNull()
+    expect(screen.queryByText(/You need project admin rights/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Hide rules and audit history' })).toBeInTheDocument()
+  })
+
+  it('says a stored override re-applies once global enforcement is disabled', async () => {
+    mockEffective({ override_version: 2 })
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)
+
+    expect(await screen.findByText(/Saved override rules are kept and re-apply automatically/)).toBeInTheDocument()
+  })
+
+  it('shows the rules directly and no banner while projects may override', async () => {
+    mockEffective({ override_locked: false })
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)
+
+    expect(await screen.findByRole('switch', { name: 'weak-md5: Enabled' })).toBeEnabled()
+    expect(screen.queryByText('Managed Globally')).toBeNull()
   })
 })
