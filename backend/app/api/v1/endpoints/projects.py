@@ -804,14 +804,24 @@ async def update_notification_settings(
 
     role = role or await effective_project_role(project, current_user, TeamRepository(db))
     may_enforce = role == PROJECT_ROLE_ADMIN or is_write_superuser(current_user)
+    sets_filter = "notification_filter" in settings.model_fields_set
+    if sets_filter and not may_enforce:
+        raise HTTPException(status_code=403, detail="Only project admins can set the project's alert filter")
 
+    fields: dict[str, Any] = {}
     if settings.enforce_notification_settings is not None and may_enforce:
-        fields: dict[str, Any] = {"enforce_notification_settings": settings.enforce_notification_settings}
+        fields["enforce_notification_settings"] = settings.enforce_notification_settings
         if settings.enforce_notification_settings:
             fields["enforced_notification_preferences"] = settings.notification_preferences
-        await project_repo.update_raw(project_id, {"$set": fields})
     elif project.enforce_notification_settings and not may_enforce:
         raise HTTPException(status_code=403, detail="Notification settings are enforced by the project admin")
+    if sets_filter:
+        alert_filter = settings.notification_filter
+        fields["notification_filter"] = (
+            None if alert_filter is None or alert_filter.is_empty else alert_filter.model_dump()
+        )
+    if fields:
+        await project_repo.update_raw(project_id, {"$set": fields})
 
     if direct_member_role(project, user_id) is not None:
         await project_repo.update_member(

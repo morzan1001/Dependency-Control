@@ -24,6 +24,7 @@ from app.core.constants import (
 from app.core.notification_prefs import StrictNotificationPreferences
 from app.models.finding import FINDING_ID_DESCRIPTION, FindingType, Severity
 from app.models.license import DeploymentModel, DistributionModel, LibraryUsage
+from app.models.notification_filter import NotificationFilter
 from app.models.project import Project, ProjectMember, Scan
 from app.schemas._not_null import reject_null
 from app.schemas.team import TeamRef
@@ -225,6 +226,11 @@ class ProjectNotificationSettings(BaseModel):
     )
     enforce_notification_settings: bool | None = Field(
         None, description="Enforce these settings for all members (project admins only)"
+    )
+    notification_filter: NotificationFilter | None = Field(
+        None,
+        description="Default vulnerability-alert filter for members without their own (project admins only; "
+        "omit to keep, null or empty to clear)",
     )
 
 

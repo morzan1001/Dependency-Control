@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import BackgroundTasks, HTTPException
 
+from app.models.notification_filter import NotificationFilter
 from app.models.project import Project, ProjectMember
 from app.models.user import User
 from app.schemas.project import ProjectNotificationSettings
@@ -106,6 +107,91 @@ class TestUpdateNotificationSettingsAdmin:
             }
         }
         project_repo.update_member.assert_awaited_once()
+
+
+_ALERT_CHANNELS = {"vulnerability_found": ["email"]}
+
+
+class TestTheProjectAlertFilterIsSetByItsAdmins:
+    _ADMIN = "admin-user"
+    _EDITOR = "editor-user"
+
+    async def _db(self, notification_filter=None):
+        from tests.mocks.fake_mongo import FakeDatabase
+
+        db = FakeDatabase()
+        project = Project(
+            id="proj-1",
+            name="Demo",
+            members=[
+                ProjectMember(user_id=self._ADMIN, role="admin"),
+                ProjectMember(user_id=self._EDITOR, role="editor"),
+            ],
+            notification_filter=notification_filter,
+        )
+        await db.projects.insert_one(project.model_dump(by_alias=True))
+        return db
+
+    async def _save(self, db, user_id, **body):
+        from app.api.v1.endpoints.projects import update_notification_settings
+
+        settings = ProjectNotificationSettings.model_validate({"notification_preferences": _ALERT_CHANNELS, **body})
+        user = User(id=user_id, username=user_id, email=f"{user_id}@test.com", permissions=["project:read"])
+        return await update_notification_settings("proj-1", settings, user, db)
+
+    @staticmethod
+    async def _stored(db):
+        return await db.projects.find_one({"_id": "proj-1"})
+
+    @pytest.mark.asyncio
+    async def test_an_admin_sets_the_project_filter_and_reads_it_back(self):
+        db = await self._db()
+
+        updated = await self._save(db, self._ADMIN, notification_filter={"min_severity": "high", "only_with_fix": True})
+
+        assert (await self._stored(db))["notification_filter"] == {
+            "min_severity": "HIGH",
+            "only_actionable": False,
+            "only_with_fix": True,
+        }
+        assert updated.notification_filter == NotificationFilter(min_severity="HIGH", only_with_fix=True)
+
+    @pytest.mark.parametrize(
+        "cleared",
+        [None, {"min_severity": None, "only_actionable": False, "only_with_fix": False}],
+        ids=["null", "empty"],
+    )
+    @pytest.mark.asyncio
+    async def test_an_admin_clears_the_project_filter(self, cleared):
+        db = await self._db(NotificationFilter(min_severity="HIGH"))
+
+        await self._save(db, self._ADMIN, notification_filter=cleared)
+
+        assert (await self._stored(db))["notification_filter"] is None
+
+    @pytest.mark.asyncio
+    async def test_a_non_admin_who_sends_a_filter_is_refused_and_nothing_is_stored(self):
+        db = await self._db()
+
+        with pytest.raises(HTTPException) as refused:
+            await self._save(db, self._EDITOR, notification_filter={"min_severity": "critical"})
+
+        assert refused.value.status_code == 403
+        assert "alert filter" in refused.value.detail
+        stored = await self._stored(db)
+        assert stored["notification_filter"] is None
+        assert {m["user_id"]: m["notification_preferences"] for m in stored["members"]}[self._EDITOR] == {}
+
+    @pytest.mark.parametrize("user_id", [_ADMIN, _EDITOR], ids=["admin", "editor"])
+    @pytest.mark.asyncio
+    async def test_a_channel_save_without_the_filter_leaves_it_alone(self, user_id):
+        db = await self._db(NotificationFilter(min_severity="HIGH"))
+
+        await self._save(db, user_id)
+
+        stored = await self._stored(db)
+        assert stored["notification_filter"]["min_severity"] == "HIGH"
+        assert {m["user_id"]: m["notification_preferences"] for m in stored["members"]}[user_id] == _ALERT_CHANNELS
 
 
 class TestProjectMemberWritesAddressTheMemberByIdentity:
