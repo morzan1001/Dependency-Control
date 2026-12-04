@@ -31,7 +31,7 @@ export function PolicyAuditTimeline({ policyScope, projectId, canRevert = false 
   const [revertTarget, setRevertTarget] = useState<number | null>(null);
   const pruneDialog = useDialogState();
 
-  const { data } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["crypto-policy", "audit", policyScope, projectId],
     queryFn: async () => {
       if (policyScope === "system") return listSystemAudit({ limit: PAGE_SIZE });
@@ -84,7 +84,7 @@ export function PolicyAuditTimeline({ policyScope, projectId, canRevert = false 
         )}
       </div>
       {entries.length === 0 ? (
-        <div className="p-4 text-sm text-muted-foreground">No audit entries yet.</div>
+        <HistoryPlaceholder isLoading={isLoading} isError={isError} />
       ) : (
         <ul className="divide-y">
           {entries.map((entry, idx) => {
@@ -169,4 +169,10 @@ export function PolicyAuditTimeline({ policyScope, projectId, canRevert = false 
       />
     </div>
   );
+}
+
+function HistoryPlaceholder({ isLoading, isError }: Readonly<{ isLoading: boolean; isError: boolean }>) {
+  if (isLoading) return <div className="p-4 text-sm text-muted-foreground">Loading audit history…</div>;
+  if (isError) return <div className="p-4 text-sm text-destructive">Failed to load audit history.</div>;
+  return <div className="p-4 text-sm text-muted-foreground">No audit entries yet.</div>;
 }

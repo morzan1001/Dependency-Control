@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { describe, it, expect, vi } from "vitest";
 
-import { pruneSystemAudit, revertSystemPolicy } from "@/api/policyAudit";
+import { listProjectAudit, pruneSystemAudit, revertSystemPolicy } from "@/api/policyAudit";
 import { createMutationCache } from "@/lib/mutation-cache";
 import { expectFieldLabel } from "@/test/form-field";
 import { PolicyAuditTimeline } from "../PolicyAuditTimeline";
@@ -48,6 +48,27 @@ describe("PolicyAuditTimeline", () => {
     expect(screen.getByText("Added 1 rule")).toBeInTheDocument();
     expect(screen.getByText(/Q2 audit/)).toBeInTheDocument();
     expect(screen.getByText("Initial policy (5 rules)")).toBeInTheDocument();
+  });
+
+  it("says the history is loading until the entries arrive, then that there are none", async () => {
+    let resolve!: (page: Awaited<ReturnType<typeof listProjectAudit>>) => void;
+    vi.mocked(listProjectAudit).mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    withClient(<PolicyAuditTimeline policyScope="project" projectId="p1" />);
+
+    expect(await screen.findByText("Loading audit history…")).toBeInTheDocument();
+    expect(screen.queryByText("No audit entries yet.")).toBeNull();
+
+    resolve({ entries: [] });
+    expect(await screen.findByText("No audit entries yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Loading audit history…")).toBeNull();
+  });
+
+  it("says the history failed to load instead of claiming there are no entries", async () => {
+    vi.mocked(listProjectAudit).mockRejectedValueOnce(new Error("Network Error"));
+    withClient(<PolicyAuditTimeline policyScope="project" projectId="p1" />);
+
+    expect(await screen.findByText("Failed to load audit history.")).toBeInTheDocument();
+    expect(screen.queryByText("No audit entries yet.")).toBeNull();
   });
 
   it("hides the prune button when canRevert is false", () => {
