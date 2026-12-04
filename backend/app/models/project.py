@@ -13,6 +13,7 @@ from app.core.constants import (
 )
 from app.core.notification_prefs import NotificationPreferences
 from app.models.base import CreatedAtModel
+from app.models.notification_filter import NotificationFilter
 from app.models.stats import Stats
 from app.models.types import MongoDocument
 
@@ -44,6 +45,7 @@ class Project(MongoDocument, CreatedAtModel):
     enforced_notification_preferences: NotificationPreferences = Field(default_factory=dict)
     # Preferences of users who reach the project only through an owning team, keyed by user id.
     notification_overrides: dict[str, NotificationPreferences] = Field(default_factory=dict)
+    notification_filter: NotificationFilter | None = None
     gitlab_instance_id: str | None = Field(
         None, description="Reference to GitLabInstance._id. Required if gitlab_project_id is set."
     )

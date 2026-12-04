@@ -10,7 +10,7 @@ from app.core.constants import (
     NotificationEvent,
 )
 from app.core.http_utils import gather_bounded
-from app.models.notification_filter import any_finding_matches
+from app.models.notification_filter import NotificationFilter, any_finding_matches
 from app.models.project import Project
 from app.models.user import User
 from app.repositories.projects import ProjectRepository
@@ -40,6 +40,17 @@ _PROJECT_RECIPIENT_FIELDS = dict.fromkeys(
     ),
     1,
 )
+
+
+def _effective_alert_filter(
+    own: NotificationFilter | None, project_default: NotificationFilter | None, enforced: bool
+) -> NotificationFilter | None:
+    """An empty own filter counts as unset, since the profile stores one with every save."""
+    if enforced and project_default is not None:
+        return project_default
+    if own is not None and not own.is_empty:
+        return own
+    return project_default
 
 
 class NotificationService:
@@ -183,12 +194,12 @@ class NotificationService:
             user = User(**doc)
             if not user.is_active:
                 continue
-            if (
-                finding_views is not None
-                and user.notification_filter is not None
-                and not any_finding_matches(finding_views, user.notification_filter)
-            ):
-                continue
+            if finding_views is not None:
+                alert_filter = _effective_alert_filter(
+                    user.notification_filter, project.notification_filter, project.enforce_notification_settings
+                )
+                if alert_filter is not None and not any_finding_matches(finding_views, alert_filter):
+                    continue
             prefs = enforced or project_prefs[user.id] or user.notification_preferences or {}
             recipients.append((user, prefs.get(event_type, [])))
         await self._deliver(

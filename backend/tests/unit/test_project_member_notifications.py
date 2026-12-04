@@ -1,5 +1,6 @@
 import pytest
 
+from app.models.notification_filter import NotificationFilter
 from app.models.project import Project, ProjectMember
 from app.services.notifications.service import NotificationService
 
@@ -183,6 +184,88 @@ async def test_without_finding_views_a_member_filter_is_ignored(db):
     project = Project(id="p", name="p", members=[ProjectMember(user_id="u-strict")])
 
     assert await _notify(db, project) == {("email", "u-strict@test.com")}
+
+
+_CRITICAL_DEFAULT = NotificationFilter(min_severity="CRITICAL")
+_EMPTY_FILTER = {"min_severity": None, "only_actionable": False, "only_with_fix": False}
+
+
+@pytest.mark.parametrize(("views", "reached"), [([_HIGH_VIEW], False), ([_CRITICAL_VIEW], True)], ids=["miss", "meet"])
+@pytest.mark.asyncio
+async def test_the_project_default_filters_alerts_for_direct_and_team_members_without_a_filter(db, views, reached):
+    for uid in ("u-direct", "u-team"):
+        await _seed_user(db, uid, prefs={_EVENT: ["email"]})
+    await db.teams.insert_one({"_id": "alpha", "name": "Alpha", "members": [{"user_id": "u-team"}]})
+    project = Project(
+        id="p",
+        name="p",
+        team_ids=["alpha"],
+        members=[ProjectMember(user_id="u-direct")],
+        notification_filter=_CRITICAL_DEFAULT,
+    )
+
+    expected = {("email", "u-direct@test.com"), ("email", "u-team@test.com")} if reached else set()
+    assert await _notify_views(db, project, views) == expected
+
+
+@pytest.mark.asyncio
+async def test_a_members_own_filter_wins_over_the_project_default(db):
+    await _seed_user(db, "u-member", prefs={_EVENT: ["email"]}, nfilter={"min_severity": "LOW"})
+    project = Project(
+        id="p", name="p", members=[ProjectMember(user_id="u-member")], notification_filter=_CRITICAL_DEFAULT
+    )
+
+    assert await _notify_views(db, project, [_HIGH_VIEW]) == {("email", "u-member@test.com")}
+
+
+@pytest.mark.asyncio
+async def test_an_empty_own_filter_takes_the_project_default(db):
+    await _seed_user(db, "u-member", prefs={_EVENT: ["email"]}, nfilter=_EMPTY_FILTER)
+    project = Project(
+        id="p", name="p", members=[ProjectMember(user_id="u-member")], notification_filter=_CRITICAL_DEFAULT
+    )
+
+    assert await _notify_views(db, project, [_HIGH_VIEW]) == set()
+
+
+@pytest.mark.asyncio
+async def test_an_enforced_project_filter_beats_a_members_own_filter(db):
+    await _seed_user(db, "u-member", nfilter={"min_severity": "LOW"})
+    project = Project(
+        id="p",
+        name="p",
+        enforce_notification_settings=True,
+        enforced_notification_preferences={_EVENT: ["email"]},
+        members=[ProjectMember(user_id="u-member")],
+        notification_filter=_CRITICAL_DEFAULT,
+    )
+
+    assert await _notify_views(db, project, [_HIGH_VIEW]) == set()
+
+
+@pytest.mark.asyncio
+async def test_enforcement_without_a_project_filter_keeps_each_members_own_filter(db):
+    await _seed_user(db, "u-strict", nfilter={"min_severity": "CRITICAL"})
+    await _seed_user(db, "u-open")
+    project = Project(
+        id="p",
+        name="p",
+        enforce_notification_settings=True,
+        enforced_notification_preferences={_EVENT: ["email"]},
+        members=[ProjectMember(user_id="u-strict"), ProjectMember(user_id="u-open")],
+    )
+
+    assert await _notify_views(db, project, [_HIGH_VIEW]) == {("email", "u-open@test.com")}
+
+
+@pytest.mark.asyncio
+async def test_without_finding_views_the_project_default_is_ignored(db):
+    await _seed_user(db, "u-member", prefs={_EVENT: ["email"]})
+    project = Project(
+        id="p", name="p", members=[ProjectMember(user_id="u-member")], notification_filter=_CRITICAL_DEFAULT
+    )
+
+    assert await _notify(db, project) == {("email", "u-member@test.com")}
 
 
 @pytest.mark.asyncio

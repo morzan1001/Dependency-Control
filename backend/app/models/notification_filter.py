@@ -16,6 +16,10 @@ class NotificationFilter(BaseModel):
 
     _normalize_min_severity = field_validator("min_severity")(normalize_severity)
 
+    @property
+    def is_empty(self) -> bool:
+        return self.min_severity is None and not self.only_actionable and not self.only_with_fix
+
 
 def finding_view(finding: dict[str, Any]) -> dict[str, Any]:
     """The finding-level facts a filter needs, from announce-projection fields (same notion as the tiles/F1)."""
