@@ -206,56 +206,81 @@ describe('ScanDetails for an editor', () => {
   })
 })
 
-describe('ScanDetails severity link', () => {
+const searchOf = (router: ReturnType<typeof renderPage>) => new URLSearchParams(router.state.location.search)
+const choose = (combobox: string, option: string) => {
+  fireEvent.click(screen.getByRole('combobox', { name: combobox }))
+  fireEvent.click(screen.getByRole('option', { name: option }))
+}
+const filtersButton = () => screen.getByRole('button', { name: /Filters/ })
+
+describe('ScanDetails filter panel', () => {
   beforeEach(() => {
     mockUseScan.mockReturnValue({ data: scan('completed'), isLoading: false })
   })
 
-  it('names the severity the findings are filtered by and lifts the filter on request', () => {
-    const router = renderPage(`${SCAN_PATH}?severity=CRITICAL`)
+  it('stays closed without an active filter and opens on request', () => {
+    renderPage()
+    expect(filtersButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('combobox', { name: 'Severity' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /Severity: CRITICAL/ }))
+    fireEvent.click(filtersButton())
 
-    expect(new URLSearchParams(router.state.location.search).has('severity')).toBe(false)
-  })
-})
-
-describe('ScanDetails enrichment filters', () => {
-  beforeEach(() => {
-    mockUseScan.mockReturnValue({ data: scan('completed'), isLoading: false })
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toHaveTextContent('All severities')
   })
 
-  it('passes epss and shows a clearable chip', () => {
+  it.each([
+    ['severity=CRITICAL', 'Severity', 'Critical', { severity: 'CRITICAL' }],
+    ['epss=high', 'EPSS', 'High (>10%)', { epss: 'high' }],
+    ['maturity=active', 'Exploit maturity', 'Active', { maturity: 'active' }],
+    ['priority=deprioritized', 'Priority', 'Deprioritized', { priority: 'deprioritized' }],
+  ])('opens pre-filled from the deep link %s and filters the list', (query, combobox, shown, props) => {
+    renderPage(`${SCAN_PATH}?${query}`)
+
+    expect(filtersButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('combobox', { name: combobox })).toHaveTextContent(shown)
+    expect(findingsTableProps).toHaveBeenLastCalledWith(expect.objectContaining(props))
+  })
+
+  it('sets a filter from its dropdown and lifts it with the All option', () => {
     const router = renderPage(`${SCAN_PATH}?epss=high`)
-    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ epss: 'high' }))
-    fireEvent.click(screen.getByRole('button', { name: /EPSS: High/ }))
-    expect(new URLSearchParams(router.state.location.search).has('epss')).toBe(false)
+
+    choose('EPSS', 'Medium (1–10%)')
+    expect(searchOf(router).get('epss')).toBe('medium')
+
+    choose('EPSS', 'All')
+    expect(searchOf(router).has('epss')).toBe(false)
   })
 
-  it('passes maturity and shows a clearable chip', () => {
-    const router = renderPage(`${SCAN_PATH}?maturity=active`)
-    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ maturity: 'active' }))
-    fireEvent.click(screen.getByRole('button', { name: /Maturity: Active/ }))
-    expect(new URLSearchParams(router.state.location.search).has('maturity')).toBe(false)
+  it('counts the active filters and clears them all', () => {
+    const router = renderPage(`${SCAN_PATH}?severity=HIGH&epss=low&waived=all`)
+    expect(filtersButton()).toHaveTextContent('3')
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear all/ }))
+
+    expect(['severity', 'epss', 'waived'].filter((key) => searchOf(router).has(key))).toEqual([])
   })
 
-  it('passes priority=deprioritized and shows a clearable chip', () => {
-    const router = renderPage(`${SCAN_PATH}?priority=deprioritized`)
-    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ priority: 'deprioritized' }))
-    fireEvent.click(screen.getByRole('button', { name: /Deprioritized/ }))
-    expect(new URLSearchParams(router.state.location.search).has('priority')).toBe(false)
+  it('keeps a severity and All except Info exclusive', () => {
+    const router = renderPage(`${SCAN_PATH}?severity=HIGH`)
+
+    choose('Severity', 'All except Info')
+
+    expect(searchOf(router).has('severity')).toBe(false)
+    expect(lastProps(findingsTableProps).hideInfo).toBe(true)
+    expect(lastProps(findingsTableProps).severity).toBeUndefined()
   })
 
-  it('shows waived findings when waived=all and clears via the chip', () => {
-    const router = renderPage(`${SCAN_PATH}?epss=high&waived=all`)
-    expect(findingsTableProps).toHaveBeenCalledWith(expect.objectContaining({ waivedFilter: 'all' }))
-    fireEvent.click(screen.getByRole('button', { name: /Including waived/ }))
-    expect(new URLSearchParams(router.state.location.search).has('waived')).toBe(false)
-  })
-
-  it('does not also render the separate waived section on overview when waived are shown inline', () => {
+  it('shows waived findings inline with Show waived and drops the separate waived section', () => {
     renderPage(`${SCAN_PATH}?epss=high&waived=all`)
-    expect(waivedSectionProps).not.toHaveBeenCalledWith(expect.objectContaining({ category: undefined }))
+
+    expect(findingsTableProps).toHaveBeenLastCalledWith(expect.objectContaining({ waivedFilter: 'all' }))
+    expect(waivedSectionProps).not.toHaveBeenCalled()
+  })
+
+  it('passes the active filters to the waived section', () => {
+    renderPage(`${SCAN_PATH}?severity=HIGH&priority=kev`)
+
+    expect(waivedSectionProps).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'HIGH', priority: 'kev' }))
   })
 })
 
@@ -601,47 +626,61 @@ describe('ScanDetails finding tabs', () => {
     expect(lastProps(waivedSectionProps).category).toBe(category)
   })
 
-  it('narrows only All Findings to the severity the link names', () => {
+  it('applies the severity on every tab, not only All Findings', () => {
     analyzers.active = ['osv']
-    renderPage(`${SCAN_PATH}?severity=CRITICAL`)
-    expect(lastProps(findingsTableProps).severity).toBe('CRITICAL')
-
-    cleanup()
     renderPage(`${SCAN_PATH}?tab=security&severity=CRITICAL`)
-    expect(lastProps(findingsTableProps).severity).toBeUndefined()
+
+    expect(lastProps(findingsTableProps).severity).toBe('CRITICAL')
   })
 
   it('offers the license category filter on the Compliance tab only', () => {
     analyzers.active = ['license_compliance', 'osv']
-    renderPage(`${SCAN_PATH}?tab=compliance`)
-    expect(screen.getByRole('combobox', { name: 'License category' })).toHaveTextContent('All Categories')
-    expect(lastProps(findingsTableProps).licenseCategory).toBeUndefined()
+    renderPage(`${SCAN_PATH}?tab=compliance&license=strong_copyleft`)
+    expect(screen.getByRole('combobox', { name: 'License category' })).toHaveTextContent('Strong Copyleft')
+    expect(lastProps(findingsTableProps).licenseCategory).toBe('strong_copyleft')
 
     cleanup()
-    renderPage(`${SCAN_PATH}?tab=security`)
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    renderPage(`${SCAN_PATH}?tab=security&license=strong_copyleft`)
+    fireEvent.click(filtersButton())
+    expect(screen.queryByRole('combobox', { name: 'License category' })).toBeNull()
+    expect(lastProps(findingsTableProps).licenseCategory).toBeUndefined()
   })
 
-  it('hides historical secrets on the Secrets tab only', () => {
+  it('offers the git history filter on the Secrets tab only', () => {
     analyzers.active = ['trufflehog', 'osv']
     renderPage(`${SCAN_PATH}?tab=secrets`)
+    fireEvent.click(filtersButton())
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hide historical secrets' }))
+    choose('Git history', 'Current tree only')
 
     expect(findingsTableProps).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'secret', hideHistoricalSecrets: true }))
     cleanup()
     renderPage(`${SCAN_PATH}?tab=security`)
-    expect(screen.queryByRole('checkbox', { name: 'Hide historical secrets' })).not.toBeInTheDocument()
+    fireEvent.click(filtersButton())
+    expect(screen.queryByRole('combobox', { name: 'Git history' })).toBeNull()
   })
 
-  it('applies the direct-dependency and informational filters to the open tab', () => {
+  it('applies the dependency and informational filters to the open tab', () => {
     analyzers.active = ['osv']
     renderPage(`${SCAN_PATH}?tab=security`)
+    fireEvent.click(filtersButton())
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Only direct dependencies' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hide informational' }))
+    choose('Dependencies', 'Direct only')
+    choose('Severity', 'All except Info')
 
     expect(findingsTableProps).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'security', directOnly: true, hideInfo: true }))
+  })
+
+  it('neither shows nor applies the vulnerability-only fields on the SAST tab', () => {
+    analyzers.active = ['opengrep']
+    renderPage(`${SCAN_PATH}?tab=sast&epss=high&priority=kev`)
+    fireEvent.click(filtersButton())
+
+    for (const name of ['Priority', 'EPSS', 'Exploit maturity', 'Dependencies']) {
+      expect(screen.queryByRole('combobox', { name })).toBeNull()
+    }
+    expect(lastProps(findingsTableProps).epss).toBeUndefined()
+    expect(lastProps(findingsTableProps).priority).toBeUndefined()
   })
 })
 

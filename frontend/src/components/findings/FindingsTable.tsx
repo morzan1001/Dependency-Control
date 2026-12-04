@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { SeverityBadge } from './SeverityBadge'
 import { FindingTypeBadge } from './FindingTypeBadge'
 import { getDisplayId, getSourceInfo, isSecretDeprioritized, getReachabilityDisplay, type ReachabilityVerdict } from '@/lib/finding-utils'
+import { filterQueryParams } from '@/lib/scan-filters'
 import { ScanContext } from './details/SastDetailsView'
 import { toast } from 'sonner'
 import {
@@ -237,19 +238,12 @@ export function FindingsTable({ scanId, projectId, category, search, severity, p
                 limit: DEFAULT_PAGE_SIZE,
                 category,
                 search,
-                severity,
-                ...(priority ? { priority } : {}),
-                ...(maturity ? { maturity } : {}),
-                ...(epss ? { epss } : {}),
                 sort_by: sort.sortBy,
                 sort_order: sort.sortOrder,
-                ...(licenseCategory ? { license_category: licenseCategory } : {}),
-                ...(hideInfo ? { hide_info: true } : {}),
+                ...filterQueryParams({ severity, hideInfo, priority, maturity, epss, directOnly, licenseCategory, hideHistoricalSecrets }),
                 // "all": omit the param so the backend returns both waived and active.
                 ...(waivedFilter === "active" ? { waived: false } : {}),
                 ...(waivedFilter === "waived" ? { waived: true } : {}),
-                ...(directOnly ? { direct_only: true } : {}),
-                ...(hideHistoricalSecrets ? { hide_historical_secrets: true } : {}),
             });
             return res;
         },

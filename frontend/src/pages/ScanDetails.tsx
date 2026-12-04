@@ -12,8 +12,7 @@ import { WaivedFindingsSection } from '@/components/findings/WaivedFindingsSecti
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
-import { ArrowLeft, GitBranch, GitCommit, ShieldAlert, Calendar, CheckCircle, FileJson, PlayCircle, RefreshCw, Download, Eye, EyeOff, PinOff, X, type LucideIcon } from 'lucide-react'
-import { Checkbox } from '@/components/ui/checkbox'
+import { ArrowLeft, GitBranch, GitCommit, ShieldAlert, Calendar, CheckCircle, FileJson, PlayCircle, RefreshCw, Download, Eye, EyeOff, PinOff, type LucideIcon } from 'lucide-react'
 import { buildBranchUrl, buildCommitUrl, buildPipelineUrl } from '@/lib/scm-links'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -31,12 +30,21 @@ import { cn, formatBytes, formatDateTime, shortCommitHash } from '@/lib/utils'
 import { bySeriesOrder, severitySlices } from '@/lib/finding-utils'
 import { ScanContext } from '@/components/findings/details/SastDetailsView'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { FilterPanel, FilterToggleButton } from '@/components/filters/FilterPanel'
+import { FilterSelect } from '@/components/filters/FilterSelect'
+import {
+  activeFilterCount,
+  applicableFields,
+  clearFilterParams,
+  fieldValue,
+  findingsFilterProps,
+  withFieldValue,
+  type ScanFilterField,
+} from '@/lib/scan-filters'
 
 // Pretty-printing a larger file into the DOM stalls the tab, so those stay download-only.
 const PREVIEW_MAX_BYTES = 2 * 1024 * 1024
-
-const PRIORITY_FILTER_LABELS: Record<string, string> = { actionable: 'Actionable', kev: 'KEV', deprioritized: 'Deprioritized' }
-const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
+const SCAN_FILTER_PANEL_ID = 'scan-filters'
 
 interface FindingTab {
   readonly value: string
@@ -190,17 +198,13 @@ export default function ScanDetails() {
   const activeTab = searchParams.get('tab') || 'overview';
   const sbomParam = searchParams.get('sbom');
   const namedSbomSource = searchParams.has('sbomSource');
-  const severityFilter = searchParams.get('severity') || undefined;
-  const priorityFilter = searchParams.get('priority') || undefined;
-  const maturityFilter = searchParams.get('maturity') || undefined;
-  const epssFilter = searchParams.get('epss') || undefined;
-  const showWaived = searchParams.get('waived') === 'all';
+  const activeFilters = activeFilterCount(searchParams, activeTab);
+  const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
 
-  const [complianceLicenseCategory, setComplianceLicenseCategory] = useState<string | undefined>(undefined);
-  const [directOnly, setDirectOnly] = useState(false);
-  const [hideInfo, setHideInfo] = useState(false);
-  const [hideHistoricalSecrets, setHideHistoricalSecrets] = useState(false);
-  const hasFindingsFilter = directOnly || hideInfo || hideHistoricalSecrets;
+  const setFilter = (field: ScanFilterField, value: string | undefined) => {
+    setSearchParams(prev => withFieldValue(prev, field, value), { replace: true });
+  };
+  const clearFilters = () => setSearchParams(prev => clearFilterParams(prev), { replace: true });
 
   const setParam = (key: string, value: string | null) => {
     setSearchParams(prev => {
@@ -467,103 +471,51 @@ export default function ScanDetails() {
             </TabsList>
 
             {activeTab !== 'raw' && (
-                <div className="flex items-center gap-4 flex-wrap">
-                    <span className="text-sm text-muted-foreground">Filter:</span>
-                    {severityFilter && activeTab === 'overview' && (
-                        <Button variant="secondary" size="sm" onClick={() => setParam('severity', null)} className="gap-1">
-                            Severity: {severityFilter} <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                    {priorityFilter && activeTab === 'overview' && (
-                        <Button variant="secondary" size="sm" onClick={() => setParam('priority', null)} className="gap-1">
-                            {PRIORITY_FILTER_LABELS[priorityFilter] ?? priorityFilter} <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                    {maturityFilter && activeTab === 'overview' && (
-                        <Button variant="secondary" size="sm" onClick={() => setParam('maturity', null)} className="gap-1">
-                            Maturity: {capitalize(maturityFilter)} <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                    {epssFilter && activeTab === 'overview' && (
-                        <Button variant="secondary" size="sm" onClick={() => setParam('epss', null)} className="gap-1">
-                            EPSS: {capitalize(epssFilter)} <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                    {showWaived && activeTab === 'overview' && (
-                        <Button variant="secondary" size="sm" onClick={() => setParam('waived', null)} className="gap-1">
-                            Including waived <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                    <div className="flex items-center space-x-2">
-                        <Checkbox id="filter-direct-only" checked={directOnly} onCheckedChange={(c) => setDirectOnly(c === true)} />
-                        <label htmlFor="filter-direct-only" className="text-sm cursor-pointer">Only direct dependencies</label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                        <Checkbox id="filter-hide-info" checked={hideInfo} onCheckedChange={(c) => setHideInfo(c === true)} />
-                        <label htmlFor="filter-hide-info" className="text-sm cursor-pointer">Hide informational</label>
-                    </div>
-                    {activeTab === 'secrets' && (
-                        <div className="flex items-center space-x-2">
-                            <Checkbox id="filter-hide-historical-secrets" checked={hideHistoricalSecrets} onCheckedChange={(c) => setHideHistoricalSecrets(c === true)} />
-                            <label htmlFor="filter-hide-historical-secrets" className="text-sm cursor-pointer">Hide historical secrets</label>
-                        </div>
-                    )}
-                    {hasFindingsFilter && (
-                        <Button variant="ghost" size="sm" onClick={() => { setDirectOnly(false); setHideInfo(false); setHideHistoricalSecrets(false); }} className="gap-1">
-                            <X className="h-3 w-3" /> Clear
-                        </Button>
-                    )}
-                </div>
+                <FilterToggleButton
+                    open={filtersOpen}
+                    onToggle={() => setFiltersOpen((open) => !open)}
+                    activeCount={activeFilters}
+                    controls={SCAN_FILTER_PANEL_ID}
+                />
             )}
         </div>
 
+        {activeTab !== 'raw' && filtersOpen && (
+            <FilterPanel id={SCAN_FILTER_PANEL_ID} activeCount={activeFilters} onClearAll={clearFilters}>
+                {applicableFields(activeTab).map((field) => (
+                    <FilterSelect
+                        key={field.key}
+                        id={`scan-filter-${field.key}`}
+                        label={field.label}
+                        allLabel={field.allLabel}
+                        options={field.options}
+                        value={fieldValue(searchParams, field)}
+                        onValueChange={(value) => setFilter(field, value)}
+                    />
+                ))}
+            </FilterPanel>
+        )}
+
         {findingTabs.map((tab) => {
-            const licenseCategory = tab.value === 'compliance' ? complianceLicenseCategory : undefined
+            const { filters, showWaived } = findingsFilterProps(searchParams, tab.value)
             return (
                 <TabsContent key={tab.value} value={tab.value} className="space-y-4">
-                    {tab.value === 'compliance' && (
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <Select
-                                value={complianceLicenseCategory || "all"}
-                                onValueChange={(val) => setComplianceLicenseCategory(val === "all" ? undefined : val)}
-                            >
-                                <SelectTrigger className="w-[200px]" aria-label="License category">
-                                    <SelectValue placeholder="License Category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Categories</SelectItem>
-                                    <SelectItem value="weak_copyleft">Weak Copyleft</SelectItem>
-                                    <SelectItem value="strong_copyleft">Strong Copyleft</SelectItem>
-                                    <SelectItem value="network_copyleft">Network Copyleft</SelectItem>
-                                    <SelectItem value="proprietary">Proprietary</SelectItem>
-                                    <SelectItem value="unknown">Unknown</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
                     <FindingsTable
                         scanId={scanId!}
                         projectId={projectId!}
                         category={tab.category}
-                        severity={tab.value === 'overview' ? severityFilter : undefined}
-                        priority={tab.value === 'overview' ? priorityFilter : undefined}
-                        maturity={tab.value === 'overview' ? maturityFilter : undefined}
-                        epss={tab.value === 'overview' ? epssFilter : undefined}
-                        waivedFilter={tab.value === 'overview' && showWaived ? 'all' : 'active'}
+                        waivedFilter={showWaived ? 'all' : 'active'}
                         scanContext={scanContext}
                         stickyHeaderTop={0}
-                        licenseCategory={licenseCategory}
-                        directOnly={directOnly}
-                        hideInfo={hideInfo}
-                        hideHistoricalSecrets={tab.value === 'secrets' && hideHistoricalSecrets}
+                        {...filters}
                     />
-                    {!(tab.value === 'overview' && showWaived) && (
+                    {!showWaived && (
                         <WaivedFindingsSection
                             scanId={scanId!}
                             projectId={projectId!}
                             category={tab.category}
-                            licenseCategory={licenseCategory}
                             scanContext={scanContext}
+                            {...filters}
                         />
                     )}
                 </TabsContent>

@@ -80,4 +80,20 @@ describe("WaivedFindingsSection", () => {
     expect((paramsArg as Record<string, unknown>).waived).toBe(true);
     expect((paramsArg as Record<string, unknown>).category).toBe("security");
   });
+
+  it("probes with the active filters so its count matches the filtered list", async () => {
+    (scanApi.getFindings as ReturnType<typeof vi.fn>).mockResolvedValue(baseEnvelope({ total: 0 }));
+
+    renderWithProviders(
+      <WaivedFindingsSection scanId="s1" projectId="p1" category="security" severity="HIGH" priority="kev" directOnly />,
+    );
+
+    await waitFor(() => {
+      expect(scanApi.getFindings).toHaveBeenCalled();
+    });
+    const [, params] = (scanApi.getFindings as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([, p]) => (p as Record<string, unknown>).limit === 1,
+    )!;
+    expect(params).toMatchObject({ waived: true, severity: "HIGH", priority: "kev", direct_only: true });
+  });
 });

@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ShieldOff } from "lucide-react";
 import { scanApi } from "@/api/scans";
+import { filterQueryParams, type FindingsFilterProps } from "@/lib/scan-filters";
 import { FindingsTable } from "./FindingsTable";
 import { ScanContext } from "./details/SastDetailsView";
 
-interface WaivedFindingsSectionProps {
+interface WaivedFindingsSectionProps extends FindingsFilterProps {
     scanId: string;
     projectId: string;
     category?: string;
-    licenseCategory?: string;
     scanContext?: ScanContext;
     /** Top offset (px) for the inner table's sticky header. */
     stickyHeaderTop?: number;
@@ -18,19 +18,19 @@ export function WaivedFindingsSection({
     scanId,
     projectId,
     category,
-    licenseCategory,
     scanContext,
     stickyHeaderTop,
+    ...filters
 }: Readonly<WaivedFindingsSectionProps>) {
     // Cheap probe (limit=1) to learn whether any waived finding matches the active filter.
     const { data: probe } = useQuery({
-        queryKey: ['waived-findings-probe', scanId, category, licenseCategory],
+        queryKey: ['waived-findings-probe', scanId, category, filters],
         queryFn: () =>
             scanApi.getFindings(scanId, {
                 skip: 0,
                 limit: 1,
                 category,
-                ...(licenseCategory ? { license_category: licenseCategory } : {}),
+                ...filterQueryParams(filters),
                 waived: true,
             }),
     });
@@ -51,10 +51,10 @@ export function WaivedFindingsSection({
                     scanId={scanId}
                     projectId={projectId}
                     category={category}
-                    licenseCategory={licenseCategory}
                     scanContext={scanContext}
                     stickyHeaderTop={stickyHeaderTop}
                     waivedFilter="waived"
+                    {...filters}
                 />
             </div>
         </section>
