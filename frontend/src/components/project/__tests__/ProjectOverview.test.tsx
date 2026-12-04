@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -40,6 +41,9 @@ vi.mock('@/hooks/queries/use-waivers', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  Link: ({ to, children, className }: { to: string; children: ReactNode; className?: string }) => (
+    <a href={to} className={className}>{children}</a>
+  ),
 }))
 
 // Isolate the gating logic: render a probe instead of the real dashboard.
@@ -164,6 +168,18 @@ describe('ProjectOverview - enrichment cards', () => {
 
     expect(await screen.findByText('CVE-2021-44228')).toBeInTheDocument()
     expect(scanApi.getResult).toHaveBeenCalledWith('scan-1', EPSS_ROW.id)
+  })
+
+  it('links the EPSS/KEV summary to the filtered findings of the scan it summarises', async () => {
+    vi.mocked(scanApi.getResult).mockResolvedValue(EPSS_SUMMARY)
+    mockUseScanResults.mockReturnValue({ data: [EPSS_ROW] })
+
+    renderOverview([makeScan({}, { critical: 1 })])
+
+    expect((await screen.findByText('Likely to be exploited')).closest('a')).toHaveAttribute(
+      'href',
+      `/projects/${PROJECT_ID}/scans/scan-1?epss=high&waived=all`,
+    )
   })
 })
 
