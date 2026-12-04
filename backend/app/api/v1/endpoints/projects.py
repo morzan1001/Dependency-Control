@@ -979,12 +979,21 @@ async def download_analysis_result(
     return JSONResponse(row["result"], headers=attachment(filename))
 
 
+def _vulnerabilities_within(type_filter: Any) -> Any:
+    """A type filter that already excludes vulnerabilities leaves a vulnerability-only filter nothing to match."""
+    if type_filter in (None, "vulnerability"):
+        return "vulnerability"
+    if isinstance(type_filter, dict) and "vulnerability" in type_filter.get("$in", []):
+        return "vulnerability"
+    return {"$in": []}
+
+
 def _apply_threat_prioritization(
     query: dict[str, Any], *, priority: str | None, maturity: str | None, epss: str | None
 ) -> None:
     """Vulnerability-only filters that mirror the risk-scoring buckets the enrichment views count."""
-    if priority:
-        query.setdefault("type", "vulnerability")
+    if priority or maturity or epss:
+        query["type"] = _vulnerabilities_within(query.get("type"))
     if priority == "kev":
         query["details.in_kev"] = True
     elif priority == "actionable":
@@ -1008,15 +1017,12 @@ def _apply_threat_prioritization(
         )
     if maturity == "unknown":
         # The field is stored only when not "unknown", so absence counts as unknown; $and avoids clobbering a search $or.
-        query.setdefault("type", "vulnerability")
         query.setdefault("$and", []).append(
             {"$or": [{"details.exploit_maturity": {"$exists": False}}, {"details.exploit_maturity": "unknown"}]}
         )
     elif maturity:
-        query.setdefault("type", "vulnerability")
         query["details.exploit_maturity"] = maturity
     if epss:
-        query.setdefault("type", "vulnerability")
         query["details.epss_score"] = {
             "high": {"$gte": EPSS_HIGH_THRESHOLD},
             "medium": {"$gte": EPSS_MEDIUM_THRESHOLD, "$lt": EPSS_HIGH_THRESHOLD},

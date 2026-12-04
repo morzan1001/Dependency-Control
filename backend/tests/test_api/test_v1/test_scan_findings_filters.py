@@ -106,3 +106,35 @@ async def test_maturity_unknown_ignores_non_vulnerability_findings():
 async def test_epss_low_excludes_findings_without_a_score():
     # f6 has no epss_score; it must fall in no epss band.
     assert await _count(_build_scan_findings_match(SCAN, epss="low")) == 2
+
+
+# --- vulnerability-only filters under a category ---
+
+async def _count_in(docs, query):
+    db = FakeDatabase()
+    for doc in docs:
+        await db.findings.insert_one(dict(doc))
+    return len(await db.findings.find(query).to_list(None))
+
+
+@pytest.mark.asyncio
+async def test_unknown_maturity_on_security_category_excludes_malware():
+    malware = {"_id": "m1", "scan_id": SCAN, "type": "malware", "severity": "CRITICAL", "details": {}}
+    docs = [_vuln("v1", None, None), malware]
+    query = _build_scan_findings_match(SCAN, category="security", maturity="unknown")
+    assert await _count_in(docs, query) == 1
+
+
+def test_vuln_filters_on_a_category_without_vulnerabilities_match_nothing():
+    query = _build_scan_findings_match(SCAN, category="sast", epss="low")
+    assert query["type"] == {"$in": []}
+
+
+def test_explicit_vulnerability_type_is_kept():
+    query = _build_scan_findings_match(SCAN, type="vulnerability", priority="kev")
+    assert query["type"] == "vulnerability"
+
+
+def test_a_non_vulnerability_type_with_a_vuln_filter_matches_nothing():
+    query = _build_scan_findings_match(SCAN, type="malware", maturity="active")
+    assert query["type"] == {"$in": []}
