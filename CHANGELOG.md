@@ -1,3 +1,11 @@
+# Release 1.9.69
+
+## 📦 Build & CI
+
+- chore(release): 1.9.69 — project default alert filter in the project's notification settings (#0)
+
+
+
 # Release 1.9.68
 
 ## 📦 Build & CI
