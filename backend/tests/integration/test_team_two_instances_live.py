@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.api.deps import _CiClaim, _GitHubCi, _ownership_stages
-from app.core.constants import TEAM_SOURCE_GITHUB, team_source
+from app.core.constants import TEAM_SOURCE_GITHUB, team_member_source, team_source
 from app.core.init_db import create_team_indexes
 from app.models.project import Project
 from app.models.team import GitHubTeamBinding, Team
@@ -17,6 +17,8 @@ _A = "gh-inst-a"
 _B = "gh-inst-b"
 _SOURCE_A = team_source(TEAM_SOURCE_GITHUB, _A)
 _SOURCE_B = team_source(TEAM_SOURCE_GITHUB, _B)
+# Project ownership stays instance-scoped; a synced member entry is binding-scoped.
+_MEMBER_SOURCE_A = team_member_source(TEAM_SOURCE_GITHUB, _A, 4711)
 
 _TEAMS_A = [{"id": 4711, "slug": "payments", "name": "Payments", "parent": None}]
 _TEAMS_B = [{"id": 8150, "slug": "zahlungen", "name": "Zahlungen", "parent": None}]
@@ -110,7 +112,7 @@ async def _assert_a_second_run_disturbs_neither_the_other_binding_nor_its_owners
         f"github:{_B}:8150",
     ]
     # One entry, kept by the instance that added it first: two would break add_member's $ne guard.
-    assert team["members"] == [{"user_id": "u-ada", "role": "admin", "source": _SOURCE_A}]
+    assert team["members"] == [{"user_id": "u-ada", "role": "admin", "source": _MEMBER_SOURCE_A}]
 
 
 async def _assert_a_rename_on_one_instance_leaves_the_other_binding_alone(db) -> None:

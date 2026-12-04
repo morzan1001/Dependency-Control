@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.core.constants import TEAM_SOURCE_GITHUB, team_source
+from app.core.constants import TEAM_SOURCE_GITHUB, team_member_source
 from app.models.team import GitHubTeamBinding, GitLabGroupBinding, Team, TeamMember, TeamSyncResult
 from app.repositories.teams import TeamRepository
 from app.services.github import GitHubService
@@ -14,8 +14,9 @@ _ORG_TEAMS = [
     {"id": 9000, "slug": "platform", "name": "Platform", "parent": None},
 ]
 
-_OWN = team_source(TEAM_SOURCE_GITHUB, "gh-1")
-_THEIRS = team_source(TEAM_SOURCE_GITHUB, "gh-2")
+_OWN = team_member_source(TEAM_SOURCE_GITHUB, "gh-1", 4711)
+_OWN_PLATFORM = team_member_source(TEAM_SOURCE_GITHUB, "gh-1", 9000)
+_THEIRS = team_member_source(TEAM_SOURCE_GITHUB, "gh-2", 4711)
 
 
 def _service():
@@ -96,7 +97,7 @@ async def _assert_an_unbound_github_group_becomes_a_team(db) -> None:
     assert result == TeamSyncResult([team["_id"]])
     assert team["name"] == "GitHub Team: acme/platform"
     assert (team["bindings"][0]["org"], team["bindings"][0]["slug"]) == ("acme", "platform")
-    assert team["members"] == [{"user_id": "u-1", "role": "admin", "source": _OWN}]
+    assert team["members"] == [{"user_id": "u-1", "role": "admin", "source": _OWN_PLATFORM}]
 
 
 async def _assert_the_group_is_not_created_twice(db) -> None:

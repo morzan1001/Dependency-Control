@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.core.constants import TEAM_SOURCE_GITHUB, TEAM_SOURCE_GITLAB, team_source
+from app.core.constants import TEAM_SOURCE_GITHUB, TEAM_SOURCE_GITLAB, team_member_source
 from app.core.init_db import create_team_indexes
 from app.models.gitlab_api import GitLabMember
 from app.models.team import GitHubTeamBinding, GitLabGroupBinding, Team
@@ -19,9 +19,9 @@ from tests.mocks.gitlab import make_gitlab_instance, make_project_details, sync_
 _GH_A = "gh-inst-a"
 _GH_B = "gh-inst-b"
 _GL_C = "gl-inst-c"
-_SOURCE_GH_A = team_source(TEAM_SOURCE_GITHUB, _GH_A)
-_SOURCE_GH_B = team_source(TEAM_SOURCE_GITHUB, _GH_B)
-_SOURCE_GL_C = team_source(TEAM_SOURCE_GITLAB, _GL_C)
+_SOURCE_GH_A = team_member_source(TEAM_SOURCE_GITHUB, _GH_A, 4711)
+_SOURCE_GH_B = team_member_source(TEAM_SOURCE_GITHUB, _GH_B, 8150)
+_SOURCE_GL_C = team_member_source(TEAM_SOURCE_GITLAB, _GL_C, 42)
 
 _TEAM_ID = "t-shared"
 _MANUAL = {"user_id": "u-eve", "role": "admin", "source": "manual"}

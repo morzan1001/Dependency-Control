@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.core.constants import TEAM_ROLE_MEMBER, TEAM_SOURCE_GITHUB, team_source
+from app.core.constants import TEAM_ROLE_MEMBER, TEAM_SOURCE_GITHUB, team_member_source, team_source
 from app.models.team import GitHubTeamBinding, Team, TeamMember
 from app.repositories.teams import MemberSubset, TeamRepository
 from app.services.github import GitHubService, _HolderBinding
@@ -12,8 +12,8 @@ from tests.mocks.fake_mongo import FakeDatabase
 from tests.mocks.github import make_github_instance
 
 _TEAM_ID = "t-pay"
-_OWN = team_source(TEAM_SOURCE_GITHUB, "gh-inst-a")
-_THEIRS = team_source(TEAM_SOURCE_GITHUB, "gh-inst-b")
+_OWN = team_member_source(TEAM_SOURCE_GITHUB, "gh-inst-a", 4711)
+_THEIRS = team_member_source(TEAM_SOURCE_GITHUB, "gh-inst-b", 4711)
 _ANOTHER_PROVIDER = team_source("gitlab", "gl-inst-a")
 
 _MANUAL = {"user_id": "u-manual", "role": "admin", "source": "manual"}

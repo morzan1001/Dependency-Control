@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.core.constants import TEAM_SOURCE_GITHUB, team_source
+from app.core.constants import TEAM_SOURCE_GITHUB, team_member_source
 from app.models.team import GitHubTeamBinding, Team, TeamMember
 from app.repositories.teams import TeamRepository
 from app.services.github import GitHubService
@@ -14,7 +14,7 @@ from tests.mocks.github import make_github_instance
 pytestmark = [pytest.mark.asyncio, pytest.mark.live_mongo]
 
 _INSTANCE = "gh-1"
-_OWN = team_source(TEAM_SOURCE_GITHUB, _INSTANCE)
+_OWN = team_member_source(TEAM_SOURCE_GITHUB, _INSTANCE, 4711)
 _TEAM_ID = "t-pay"
 _ORG_TEAMS = [{"id": 4711, "slug": "payments", "name": "Payments", "parent": None}]
 
