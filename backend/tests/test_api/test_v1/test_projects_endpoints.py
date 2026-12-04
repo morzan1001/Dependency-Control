@@ -132,16 +132,42 @@ class TestTheProjectAlertFilterIsSetByItsAdmins:
         await db.projects.insert_one(project.model_dump(by_alias=True))
         return db
 
+    @staticmethod
+    def _user(user_id):
+        return User(id=user_id, username=user_id, email=f"{user_id}@test.com", permissions=["project:read"])
+
     async def _save(self, db, user_id, **body):
         from app.api.v1.endpoints.projects import update_notification_settings
 
         settings = ProjectNotificationSettings.model_validate({"notification_preferences": _ALERT_CHANNELS, **body})
-        user = User(id=user_id, username=user_id, email=f"{user_id}@test.com", permissions=["project:read"])
-        return await update_notification_settings("proj-1", settings, user, db)
+        return await update_notification_settings("proj-1", settings, self._user(user_id), db)
 
     @staticmethod
     async def _stored(db):
         return await db.projects.find_one({"_id": "proj-1"})
+
+    @pytest.mark.parametrize("flag", ["only_actionable", "only_with_fix"])
+    @pytest.mark.asyncio
+    async def test_an_admin_filter_of_a_single_flag_is_stored(self, flag):
+        db = await self._db()
+
+        await self._save(db, self._ADMIN, notification_filter={flag: True})
+
+        assert (await self._stored(db))["notification_filter"] == NotificationFilter(**{flag: True}).model_dump()
+
+    @pytest.mark.asyncio
+    async def test_the_project_read_the_card_shows_returns_the_stored_filter(self):
+        from app.api.v1.endpoints.projects import read_project
+
+        db = await self._db(NotificationFilter(min_severity="HIGH"))
+
+        project = await read_project("proj-1", self._user(self._EDITOR), db)
+
+        assert project.model_dump(mode="json")["notification_filter"] == {
+            "min_severity": "HIGH",
+            "only_actionable": False,
+            "only_with_fix": False,
+        }
 
     @pytest.mark.asyncio
     async def test_an_admin_sets_the_project_filter_and_reads_it_back(self):

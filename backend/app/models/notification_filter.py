@@ -18,7 +18,7 @@ class NotificationFilter(BaseModel):
 
     @property
     def is_empty(self) -> bool:
-        return self.min_severity is None and not self.only_actionable and not self.only_with_fix
+        return not self.model_dump(exclude_defaults=True)
 
 
 def finding_view(finding: dict[str, Any]) -> dict[str, Any]:

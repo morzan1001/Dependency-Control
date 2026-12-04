@@ -218,6 +218,18 @@ async def test_a_members_own_filter_wins_over_the_project_default(db):
     assert await _notify_views(db, project, [_HIGH_VIEW]) == {("email", "u-member@test.com")}
 
 
+@pytest.mark.parametrize("own", [{"only_actionable": True}, {"only_with_fix": True}], ids=["actionable", "with-fix"])
+@pytest.mark.asyncio
+async def test_an_own_filter_of_a_single_flag_wins_over_the_project_default(db, own):
+    await _seed_user(db, "u-member", prefs={_EVENT: ["email"]}, nfilter=own)
+    project = Project(
+        id="p", name="p", members=[ProjectMember(user_id="u-member")], notification_filter=_CRITICAL_DEFAULT
+    )
+    high_actionable_with_fix = {"severity": "HIGH", "actionable": True, "has_fix": True}
+
+    assert await _notify_views(db, project, [high_actionable_with_fix]) == {("email", "u-member@test.com")}
+
+
 @pytest.mark.asyncio
 async def test_an_empty_own_filter_takes_the_project_default(db):
     await _seed_user(db, "u-member", prefs={_EVENT: ["email"]}, nfilter=_EMPTY_FILTER)
