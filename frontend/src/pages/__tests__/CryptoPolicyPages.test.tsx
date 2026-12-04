@@ -181,6 +181,31 @@ describe('globally enforced crypto policy', () => {
     expect(await screen.findByText(/Saved override rules are kept and re-apply automatically/)).toBeInTheDocument()
   })
 
+  it('drops the edit instruction from the expanded read-only rules', async () => {
+    mockEffective({})
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show rules and audit history' }))
+
+    expect(screen.getByText('Every rule that applies when scanning this project.')).toBeInTheDocument()
+    expect(screen.queryByText(/Edit a system rule to override it/)).toBeNull()
+  })
+
+  it('tells admins how to override a rule while projects may override', async () => {
+    mockEffective({ override_locked: false })
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)
+
+    expect(await screen.findByText(/Edit a system rule to override it/)).toBeInTheDocument()
+  })
+
+  it('leaves the edit instruction out for members while projects may override', async () => {
+    mockEffective({ override_locked: false })
+    renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit={false} />)
+
+    expect(await screen.findByText('Every rule that applies when scanning this project.')).toBeInTheDocument()
+    expect(screen.getByText(/You need project admin rights/)).toBeInTheDocument()
+  })
+
   it('shows the rules directly and no banner while projects may override', async () => {
     mockEffective({ override_locked: false })
     renderWithClient(<CryptoPolicyOverridePage projectId={PROJECT_ID} canEdit />)

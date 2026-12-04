@@ -64,7 +64,9 @@ export function CryptoPolicyOverridePage({ projectId, canEdit }: Props) {
   const rulesAndHistory = (
     <>
       <CryptoPolicyEditor
-        subtitle="Every rule that applies when scanning this project. Edit a system rule to override it; revert or remove to drop the override."
+        subtitle={editable
+          ? "Every rule that applies when scanning this project. Edit a system rule to override it; revert or remove to drop the override."
+          : "Every rule that applies when scanning this project."}
         initialRules={effective.data.rules}
         systemRules={effective.data.system_rules}
         readOnly={!editable}
