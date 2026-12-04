@@ -114,50 +114,74 @@ describe("WebhookManager", () => {
     expect(onCreate.mock.calls[0][0].webhook_type).toBe(expected);
   });
 
-  it("sends only_actionable when the actionable-only checkbox is ticked", async () => {
+  it.each([
+    ["Minimum severity", "High and above", { min_severity: "HIGH" }],
+    ["Priority", "Actionable only", { only_actionable: true }],
+    ["Fix", "Fix available only", { only_with_fix: true }],
+  ])("sends the alert filter %s → %s on create", async (combobox, option, sent) => {
     const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
     render(
       <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
     fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
-    fireEvent.click(screen.getByLabelText(/Only alert on actionable findings/i));
+    fireEvent.click(screen.getByRole("combobox", { name: combobox }));
+    fireEvent.click(screen.getByRole("option", { name: option }));
     fireEvent.click(screen.getByLabelText(/Scan completed/i));
     fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(onCreate.mock.calls[0][0].only_actionable).toBe(true);
+    expect(onCreate.mock.calls[0][0]).toMatchObject(sent);
   });
 
-  it("sends only_with_fix when the fix-only checkbox is ticked", async () => {
+  it("sends no alert-filter fields on create while the filter stays at its defaults", async () => {
     const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
     render(
       <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
     fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
-    fireEvent.click(screen.getByLabelText(/Only alert when a fix is available/i));
     fireEvent.click(screen.getByLabelText(/Scan completed/i));
     fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(onCreate.mock.calls[0][0].only_with_fix).toBe(true);
+    for (const key of ["min_severity", "only_actionable", "only_with_fix"]) {
+      expect(onCreate.mock.calls[0][0]).not.toHaveProperty(key);
+    }
   });
 
-  it("sends min_severity when a minimum severity is chosen", async () => {
-    const onCreate = vi.fn().mockResolvedValue({ id: "w1" });
-    render(
-      <WebhookManager webhooks={[]} isLoading={false} onCreate={onCreate} onUpdate={vi.fn()} onDelete={vi.fn()} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
-    fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.com/hook" } });
-    fireEvent.click(screen.getByRole("combobox", { name: /Minimum severity/i }));
-    fireEvent.click(screen.getByRole("option", { name: "High" }));
-    fireEvent.click(screen.getByLabelText(/Scan completed/i));
-    fireEvent.click(screen.getByRole("button", { name: /Create Webhook/i }));
+  it("clears a stored minimum severity on edit by sending null, and nothing else", async () => {
+    const onUpdate = vi.fn().mockResolvedValue({});
+    const hook: Webhook = {
+      id: "w-edit",
+      url: "https://example.com/hook",
+      events: ["scan.completed"],
+      is_active: true,
+      only_actionable: false,
+      min_severity: "HIGH",
+      only_with_fix: false,
+      created_at: "2026-10-01T08:00:00Z",
+      webhook_type: "generic",
+      secret_configured: false,
+    };
+    render(<WebhookManager webhooks={[hook]} isLoading={false} onCreate={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit webhook" }));
+    expect(screen.getByRole("combobox", { name: "Minimum severity" })).toHaveTextContent("High and above");
 
-    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(onCreate.mock.calls[0][0].min_severity).toBe("HIGH");
+    fireEvent.click(screen.getByRole("combobox", { name: "Minimum severity" }));
+    fireEvent.click(screen.getByRole("option", { name: "Any severity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith("w-edit", { min_severity: null });
+  });
+
+  it("caps the dialog at the viewport and scrolls its form, so Create stays reachable", () => {
+    render(<WebhookManager webhooks={[]} isLoading={false} onCreate={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
+
+    expect(screen.getByRole("dialog", { name: "Add Webhook" })).toHaveClass("max-h-[calc(100dvh-2rem)]", "flex", "flex-col");
+    expect(screen.getByLabelText("URL").closest(".overflow-y-auto")).not.toBeNull();
   });
 
   it("keeps a create draft across closing and reopening the dialog", () => {

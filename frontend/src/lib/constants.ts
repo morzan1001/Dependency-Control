@@ -1,5 +1,6 @@
 import type { MigrationItemStatus } from '@/types/pqcMigration';
 import type { ReportFramework } from '@/types/compliance';
+import type { NotificationFilter } from '@/types/user';
 
 export const AVAILABLE_ANALYZERS = [
   { id: 'trivy', label: 'Trivy (Container/FS)', description: 'Scans container images and filesystems for vulnerabilities (CVEs) and misconfigurations.', category: 'vulnerability' },
@@ -215,6 +216,8 @@ export const NOTIFICATION_EVENTS = [
     description: 'When a new compliance report is rendered for the project.',
   },
 ] as const;
+
+export const EMPTY_NOTIFICATION_FILTER: NotificationFilter = { min_severity: null, only_actionable: false, only_with_fix: false };
 
 export const NOTIFICATION_CHANNELS = [
   { id: 'email', label: 'Email' },

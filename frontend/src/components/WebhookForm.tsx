@@ -5,12 +5,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { VulnerabilityAlertFilter } from "@/components/filters/VulnerabilityAlertFilter"
+import type { NotificationFilter } from "@/types/user"
 import { SecretInput } from "@/components/settings/SecretInput"
 import { toast } from "sonner"
 import { getErrorMessage, toggle } from "@/lib/utils"
-import { WEBHOOK_EVENTS } from "@/lib/constants"
+import { EMPTY_NOTIFICATION_FILTER, WEBHOOK_EVENTS } from "@/lib/constants"
 
 // Mirrors the server's detection, which decides the type when the request names none.
 function detectWebhookType(url: string): WebhookType {
@@ -30,18 +31,13 @@ function detectWebhookType(url: string): WebhookType {
   return "generic";
 }
 
-const ANY_SEVERITY = "__any__"
-const SEVERITY_OPTIONS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const
-
 interface WebhookFormState {
   url: string
   events: string[]
   secret: string | null
   sendJson: boolean
   isActive: boolean
-  onlyActionable: boolean
-  minSeverity: string
-  onlyWithFix: boolean
+  alertFilter: NotificationFilter
 }
 
 const CREATE_LABELS = { title: "Add Webhook", description: "Create a new webhook to receive event notifications.", submit: "Create Webhook", pending: "Creating..." }
@@ -53,9 +49,7 @@ const EMPTY_FORM: WebhookFormState = {
   secret: "",
   sendJson: false,
   isActive: true,
-  onlyActionable: false,
-  minSeverity: ANY_SEVERITY,
-  onlyWithFix: false,
+  alertFilter: EMPTY_NOTIFICATION_FILTER,
 }
 
 function sendsJsonToTeams(webhook: Webhook): boolean {
@@ -69,9 +63,11 @@ function formFor(webhook: Webhook): WebhookFormState {
     events: webhook.events,
     sendJson: sendsJsonToTeams(webhook),
     isActive: webhook.is_active,
-    onlyActionable: webhook.only_actionable,
-    minSeverity: webhook.min_severity ?? ANY_SEVERITY,
-    onlyWithFix: webhook.only_with_fix,
+    alertFilter: {
+      min_severity: webhook.min_severity ?? null,
+      only_actionable: webhook.only_actionable,
+      only_with_fix: webhook.only_with_fix,
+    },
   }
 }
 
@@ -80,9 +76,9 @@ function createPayload(form: WebhookFormState): WebhookCreate {
     url: form.url,
     events: form.events,
     ...(form.secret ? { secret: form.secret } : {}),
-    ...(form.onlyActionable ? { only_actionable: true } : {}),
-    ...(form.minSeverity !== ANY_SEVERITY ? { min_severity: form.minSeverity } : {}),
-    ...(form.onlyWithFix ? { only_with_fix: true } : {}),
+    ...(form.alertFilter.only_actionable ? { only_actionable: true } : {}),
+    ...(form.alertFilter.min_severity ? { min_severity: form.alertFilter.min_severity } : {}),
+    ...(form.alertFilter.only_with_fix ? { only_with_fix: true } : {}),
     // The JSON opt-out exists for Teams URLs only; a value left from an edited-away Teams URL must not stick.
     ...(form.sendJson && detectWebhookType(form.url) === "teams" ? { webhook_type: "generic" as const } : {}),
   }
@@ -97,10 +93,10 @@ function changedFields(webhook: Webhook, form: WebhookFormState): WebhookUpdate 
   }
   if (form.secret !== "") changes.secret = form.secret
   if (form.isActive !== webhook.is_active) changes.is_active = form.isActive
-  if (form.onlyActionable !== webhook.only_actionable) changes.only_actionable = form.onlyActionable
-  const minSeverity = form.minSeverity === ANY_SEVERITY ? null : form.minSeverity
-  if (minSeverity !== (webhook.min_severity ?? null)) changes.min_severity = minSeverity
-  if (form.onlyWithFix !== webhook.only_with_fix) changes.only_with_fix = form.onlyWithFix
+  const { alertFilter } = form
+  if (alertFilter.only_actionable !== webhook.only_actionable) changes.only_actionable = alertFilter.only_actionable
+  if (alertFilter.min_severity !== (webhook.min_severity ?? null)) changes.min_severity = alertFilter.min_severity
+  if (alertFilter.only_with_fix !== webhook.only_with_fix) changes.only_with_fix = alertFilter.only_with_fix
   // The server detects the type of a new URL sent without one, so only the Teams opt-out and a type set over the API need naming.
   const mustNameType = urlChanged ? form.sendJson : form.sendJson !== sendsJsonToTeams(webhook)
   const newType = detectWebhookType(form.url)
@@ -151,12 +147,12 @@ export function WebhookForm(props: WebhookFormProps) {
   }
 
   return (
-    <DialogContent>
+    <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
       <DialogHeader>
         <DialogTitle>{labels.title}</DialogTitle>
         <DialogDescription>{labels.description}</DialogDescription>
       </DialogHeader>
-      <div className="space-y-4">
+      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
         {webhook && (
           <div className="flex items-center justify-between">
             <div className="grid gap-0.5 leading-tight">
@@ -221,49 +217,11 @@ export function WebhookForm(props: WebhookFormProps) {
             ))}
           </div>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="webhook-min-severity">Minimum severity</Label>
-          <Select value={form.minSeverity} onValueChange={minSeverity => patchForm({ minSeverity })}>
-            <SelectTrigger id="webhook-min-severity">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY_SEVERITY}>Any severity</SelectItem>
-              {SEVERITY_OPTIONS.map(severity => (
-                <SelectItem key={severity} value={severity}>
-                  {severity.charAt(0) + severity.slice(1).toLowerCase()}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground">
-            Vulnerability alerts fire only when a finding reaches this severity.
-          </span>
-        </div>
-        <div className="flex items-start space-x-2">
-          <Checkbox
-            id="webhook-only-actionable"
-            checked={form.onlyActionable}
-            onCheckedChange={onlyActionable => patchForm({ onlyActionable: Boolean(onlyActionable) })}
-            className="mt-0.5"
-          />
-          <Label htmlFor="webhook-only-actionable" className="text-xs font-normal text-muted-foreground">
-            Only alert on actionable findings (in CISA KEV or high EPSS, not ruled out by reachability).
-            Vulnerability alerts without an actionable finding are skipped for this webhook.
-          </Label>
-        </div>
-        <div className="flex items-start space-x-2">
-          <Checkbox
-            id="webhook-only-with-fix"
-            checked={form.onlyWithFix}
-            onCheckedChange={onlyWithFix => patchForm({ onlyWithFix: Boolean(onlyWithFix) })}
-            className="mt-0.5"
-          />
-          <Label htmlFor="webhook-only-with-fix" className="text-xs font-normal text-muted-foreground">
-            Only alert when a fix is available for a finding. Vulnerability alerts with no fixed version are
-            skipped for this webhook.
-          </Label>
-        </div>
+        <VulnerabilityAlertFilter
+          idPrefix="webhook"
+          value={form.alertFilter}
+          onChange={alertFilter => patchForm({ alertFilter })}
+        />
       </div>
       <DialogFooter>
         <DialogClose asChild>

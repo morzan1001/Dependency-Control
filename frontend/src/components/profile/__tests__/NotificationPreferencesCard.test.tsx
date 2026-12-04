@@ -71,9 +71,10 @@ describe('NotificationPreferencesCard', () => {
     vi.mocked(userApi.updateMe).mockResolvedValue(USER)
     renderCard()
 
-    fireEvent.click(screen.getByRole('combobox', { name: /Minimum severity/i }))
-    fireEvent.click(screen.getByRole('option', { name: 'High' }))
-    fireEvent.click(screen.getByLabelText(/Only when a fix is available/i))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Minimum severity' }))
+    fireEvent.click(screen.getByRole('option', { name: 'High and above' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Fix' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Fix available only' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }))
 
     await waitFor(() => expect(userApi.updateMe).toHaveBeenCalled())
