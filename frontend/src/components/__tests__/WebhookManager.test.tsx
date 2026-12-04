@@ -184,6 +184,13 @@ describe("WebhookManager", () => {
     expect(screen.getByLabelText("URL").closest(".overflow-y-auto")).not.toBeNull();
   });
 
+  it("scrolls the form as one, without a second scrollbar around the events", () => {
+    render(<WebhookManager webhooks={[]} isLoading={false} onCreate={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));
+
+    expect(screen.getByRole("group", { name: "Events" })).not.toHaveClass("overflow-y-auto");
+  });
+
   it("keeps a create draft across closing and reopening the dialog", () => {
     render(<WebhookManager webhooks={[]} isLoading={false} onCreate={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Add Webhook/i }));

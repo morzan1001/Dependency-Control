@@ -196,7 +196,7 @@ export function WebhookForm(props: WebhookFormProps) {
         </div>
         <div className="space-y-2">
           <Label id="webhook-events-label">Events</Label>
-          <div role="group" aria-labelledby="webhook-events-label" className="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <div role="group" aria-labelledby="webhook-events-label" className="space-y-2">
             {WEBHOOK_EVENTS.map(event => (
               <div key={event.id} className="flex items-start space-x-2">
                 <Checkbox
