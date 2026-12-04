@@ -1,3 +1,11 @@
+# Release 1.9.70
+
+## 📦 Build & CI
+
+- chore(release): 1.9.70 — managed-globally crypto policy card, analytics badge and EPSS display fixes (#0)
+
+
+
 # Release 1.9.69
 
 ## 📦 Build & CI
