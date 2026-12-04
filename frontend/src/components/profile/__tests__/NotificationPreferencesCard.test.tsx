@@ -33,6 +33,12 @@ function renderCard(availableChannels: string[] | undefined = ['email']) {
 describe('NotificationPreferencesCard', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  it("says an untouched alert filter leaves each project's default in force", () => {
+    renderCard()
+
+    expect(screen.getByText("Leave it at Any severity and All findings to use each project's default.")).toBeInTheDocument()
+  })
+
   it('shows nothing while no channel is configured', () => {
     const { container } = renderCard([])
 

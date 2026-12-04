@@ -9,7 +9,7 @@ interface FilterPanelProps {
   readonly title?: string
   readonly description?: string
   readonly activeCount: number
-  readonly onClearAll: () => void
+  readonly onClearAll?: () => void
   readonly children: ReactNode
 }
 
@@ -21,7 +21,7 @@ export function FilterPanel({ id, title = 'Filters', description, activeCount, o
           <h4 className="font-medium">{title}</h4>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
-        {activeCount > 0 && (
+        {activeCount > 0 && onClearAll && (
           <Button variant="ghost" size="sm" type="button" onClick={onClearAll}>
             <X className="h-4 w-4 mr-1" />
             Clear all

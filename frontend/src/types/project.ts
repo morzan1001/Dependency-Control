@@ -1,6 +1,7 @@
 import { PaginatedResponse } from './common';
 import type { EnhancedStats } from './scan';
 import type { TeamRef, TeamSource } from './team';
+import type { NotificationFilter } from './user';
 
 export type { EnhancedStats } from './scan';
 
@@ -32,6 +33,7 @@ export interface Project {
   default_branch?: string;
   enforce_notification_settings?: boolean;
   enforced_notification_preferences?: Record<string, string[]>;
+  notification_filter?: NotificationFilter | null;
   rescan_enabled?: boolean;
   rescan_interval?: number;
   gitlab_mr_comments_enabled?: boolean;
@@ -91,4 +93,5 @@ export type ProjectsResponse = PaginatedResponse<Project>;
 export interface ProjectNotificationSettings {
   notification_preferences: Record<string, string[]>;
   enforce_notification_settings?: boolean;
+  notification_filter?: NotificationFilter;
 }

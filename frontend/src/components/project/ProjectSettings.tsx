@@ -12,7 +12,8 @@ import { Project, ProjectUpdate } from '@/types/project'
 import { hasSettingsSchema, getSettingsSchema } from '@/lib/analyzer-settings-schemas'
 import { AnalyzerSettingsDialog } from './AnalyzerSettingsDialog'
 import type { TeamRef } from '@/types/team'
-import { User } from '@/types/user'
+import { NotificationFilter, User } from '@/types/user'
+import { EMPTY_NOTIFICATION_FILTER } from '@/lib/constants'
 import { cn, toggle } from '@/lib/utils'
 import { memberPreferences, enforcedPreferences, withMutedEvents } from '@/lib/notification-preferences'
 import { useAuth } from '@/context/useAuth'
@@ -31,6 +32,7 @@ import { Switch } from '@/components/ui/switch'
 import { WarningHint } from '@/components/ui/warning-hint'
 import { WebhookManager } from '@/components/WebhookManager'
 import { NotificationMatrix } from '@/components/profile/NotificationMatrix'
+import { VulnerabilityAlertFilter } from '@/components/filters/VulnerabilityAlertFilter'
 import { CryptoPolicyOverridePage } from '@/pages/project/CryptoPolicyOverridePage'
 import { AlertTriangle, RefreshCw, Trash2, Info, Settings, Check, ChevronDown } from 'lucide-react'
 import { toast } from "sonner"
@@ -232,6 +234,7 @@ export function ProjectSettings({ project, projectId, user }: Readonly<ProjectSe
     }
     return user.notification_preferences || {};
   })
+  const [alertFilter, setAlertFilter] = useState<NotificationFilter>(() => project.notification_filter ?? EMPTY_NOTIFICATION_FILTER)
 
   const { data: teams } = useTeams();
   const { data: branches } = useProjectBranches(projectId);
@@ -641,13 +644,21 @@ export function ProjectSettings({ project, projectId, user }: Readonly<ProjectSe
                 channels={notificationChannels}
                 disabled={enforceNotificationSettings && !isAdmin}
             />
+            <VulnerabilityAlertFilter
+                idPrefix="project-alert-filter"
+                value={alertFilter}
+                onChange={setAlertFilter}
+                disabled={!isAdmin}
+                hint="Project default for members who set no filter in their profile. While settings are enforced, it applies to everyone."
+            />
             {(isMember || isAdmin) && (
                 <Button
                     onClick={() => updateNotificationSettingsMutation.mutate({
                         id: project.id,
                         settings: {
                             notification_preferences: withMutedEvents(notificationPrefs),
-                            enforce_notification_settings: enforceNotificationSettings
+                            enforce_notification_settings: enforceNotificationSettings,
+                            ...(isAdmin && { notification_filter: alertFilter }),
                         }
                     }, {
                         onSuccess: () => toast.success("Notification settings updated"),

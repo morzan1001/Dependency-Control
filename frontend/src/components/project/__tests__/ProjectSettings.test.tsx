@@ -610,6 +610,42 @@ describe('ProjectSettings notifications', () => {
       analysis_completed: [],
     })
   })
+
+  it('lets an admin set the project alert filter and saves it with the settings', () => {
+    renderSettings(githubProject())
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Minimum severity' }))
+    fireEvent.click(screen.getByRole('option', { name: 'High and above' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Notification Settings' }))
+
+    expect(mockUpdateNotifications.mock.calls[0][0].settings.notification_filter).toEqual({
+      min_severity: 'HIGH',
+      only_actionable: false,
+      only_with_fix: false,
+    })
+  })
+
+  it('shows a member the project alert filter locked and leaves it out of their save', () => {
+    renderSettings(githubProject({
+      members: [{ user_id: 'u1', role: 'editor' }],
+      notification_filter: { min_severity: 'CRITICAL', only_actionable: false, only_with_fix: false },
+    }))
+
+    const severity = screen.getByRole('combobox', { name: 'Minimum severity' })
+    expect(severity).toHaveTextContent('Critical')
+    expect(severity).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Notification Settings' }))
+
+    expect(mockUpdateNotifications.mock.calls[0][0].settings).not.toHaveProperty('notification_filter')
+  })
+
+  it('explains whom the project alert filter applies to', () => {
+    renderSettings(githubProject())
+
+    expect(
+      screen.getByText('Project default for members who set no filter in their profile. While settings are enforced, it applies to everyone.'),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('ProjectSettings name check', () => {

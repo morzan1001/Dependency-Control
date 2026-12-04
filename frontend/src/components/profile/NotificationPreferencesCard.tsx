@@ -42,7 +42,12 @@ export function NotificationPreferencesCard({ user, availableChannels }: Notific
       </CardHeader>
       <CardContent className="space-y-6">
         <NotificationMatrix value={prefs} onChange={setPrefs} channels={availableChannels} />
-        <VulnerabilityAlertFilter idPrefix="notification-filter" value={filter} onChange={setFilter} />
+        <VulnerabilityAlertFilter
+          idPrefix="notification-filter"
+          value={filter}
+          onChange={setFilter}
+          hint="Leave it at Any severity and All findings to use each project's default."
+        />
         <Button onClick={handleSave} disabled={updateMeMutation.isPending}>
           {updateMeMutation.isPending ? "Saving..." : "Save Preferences"}
         </Button>
