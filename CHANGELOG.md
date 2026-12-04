@@ -1,3 +1,11 @@
+# Release 1.9.71
+
+## 📦 Build & CI
+
+- chore(release): 1.9.71 — crypto rules subtitle for read-only viewers, loading and failed state in the policy audit history (#0)
+
+
+
 # Release 1.9.70
 
 ## 📦 Build & CI
