@@ -1,3 +1,11 @@
+# Release 1.9.74
+
+## 📦 Build & CI
+
+- chore(release): 1.9.74 — backend on Python 3.15, image without dev dependencies (#0)
+
+
+
 # Release 1.9.73
 
 ## 📦 Build & CI
