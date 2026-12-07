@@ -1,3 +1,11 @@
+# Release 1.9.72
+
+## 📦 Build & CI
+
+- chore(release): 1.9.72 — pinned scanners with the Trivy server on the client's version, Dragonfly v2.1.0, Ollama 0.40.21 (#0)
+
+
+
 # Release 1.9.71
 
 ## 📦 Build & CI
