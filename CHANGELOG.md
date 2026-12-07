@@ -1,3 +1,11 @@
+# Release 1.9.73
+
+## 📦 Build & CI
+
+- chore(release): 1.9.73 — MongoDB backups to native GCS through Workload Identity, Percona operator 1.23.1 defaults, mongodb_exporter 0.55.0 (#0)
+
+
+
 # Release 1.9.72
 
 ## 📦 Build & CI
