@@ -2,7 +2,7 @@ FROM ghcr.io/aquasecurity/trivy:0.77.0 AS trivy
 FROM anchore/grype:v0.122.1 AS grype
 FROM anchore/syft:v1.57.2 AS syft
 
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1
 # Motor otherwise sizes its thread pool by the node's CPUs; past the connection pool size (50) threads only queue.
