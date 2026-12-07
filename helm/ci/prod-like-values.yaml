@@ -23,24 +23,25 @@ database:
         - name: reportingRead
           db: dependency_control
   percona:
+    serviceAccount:
+      annotations:
+        iam.gke.io/gcp-service-account: mongodb-backup@example-project.iam.gserviceaccount.com
     backup:
       enabled: true
       image:
         repository: percona/percona-backup-mongodb
-        tag: 2.8.0
+        tag: 2.15.0
       storages:
-        s3:
-          type: s3
+        gcs:
+          type: gcs
           bucket: mongodb-backup
-          region: europe-west1
-          endpointUrl: https://storage.example.com
-          credentialsSecret: mongodb-backup-credentials
+          prefix: mongodb-backups
       tasks:
         - name: daily-backup
           enabled: true
           schedule: "0 2 * * *"
           keep: 7
-          storageName: s3
+          storageName: gcs
           type: logical
     monitoring:
       enabled: true

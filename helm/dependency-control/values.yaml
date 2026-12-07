@@ -98,7 +98,7 @@ database:
     replicas: 3
     image:
       repository: percona/percona-server-mongodb
-      tag: 8.0.17-6
+      tag: 8.0.32-14
     resources:
       limits:
         cpu: "1"
@@ -113,7 +113,7 @@ database:
   # Percona-Specific Configuration
   percona:
     # Percona Operator CRD version
-    crVersion: "1.21.2"
+    crVersion: "1.23.1"
     replicaSetName: rs0
     # Encryption at rest
     encryptionKey: ""  # Leave empty to auto-generate
@@ -124,11 +124,14 @@ database:
       apply: "disabled"  # disabled, never, recommended, latest
       schedule: "0 2 * * *"
       versionServiceEndpoint: "https://check.percona.com"
+    # Annotations for the database pods' ServiceAccount, e.g. iam.gke.io/gcp-service-account for GCS backups
+    serviceAccount:
+      annotations: {}
     backup:
       enabled: false
       image:
         repository: percona/percona-backup-mongodb
-        tag: "2.11.0"
+        tag: "2.15.0"
     pmm:
       enabled: false
     monitoring:

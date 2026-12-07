@@ -37,6 +37,7 @@ spec:
   replsets:
   - name: {{ .Values.database.percona.replicaSetName }}
     size: {{ .Values.database.cluster.replicas }}
+    serviceAccountName: {{ .Values.database.cluster.name }}
     {{- if and .Values.database.cluster.antiAffinityTopologyKey (ne .Values.database.cluster.antiAffinityTopologyKey "none") }}
     affinity:
       antiAffinityTopologyKey: {{ .Values.database.cluster.antiAffinityTopologyKey }}
@@ -60,7 +61,7 @@ spec:
       enabled: false
     {{- if .Values.database.percona.monitoring.enabled }}
     sidecars:
-    - image: percona/mongodb_exporter:0.43
+    - image: percona/mongodb_exporter:0.55.0
       name: mongodb-exporter
       args:
         - --discovering-mode
@@ -127,6 +128,17 @@ spec:
       {{- range $name, $storage := .Values.database.percona.backup.storages }}
       {{ $name }}:
         type: {{ $storage.type }}
+        {{- if eq $storage.type "gcs" }}
+        gcs:
+          bucket: {{ $storage.bucket }}
+          {{- if $storage.prefix }}
+          prefix: {{ $storage.prefix }}
+          {{- end }}
+          {{- /* Without a credentials Secret the operator has PBM authenticate through Workload Identity. */}}
+          {{- if $storage.credentialsSecret }}
+          credentialsSecret: {{ $storage.credentialsSecret }}
+          {{- end }}
+        {{- else }}
         s3:
           bucket: {{ $storage.bucket }}
           region: {{ $storage.region | default "auto" }}
@@ -135,6 +147,7 @@ spec:
           {{- if $storage.prefix }}
           prefix: {{ $storage.prefix }}
           {{- end }}
+        {{- end }}
       {{- end }}
     tasks:
       {{- range .Values.database.percona.backup.tasks }}
