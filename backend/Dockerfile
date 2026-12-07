@@ -1,3 +1,7 @@
+FROM ghcr.io/aquasecurity/trivy:0.77.0 AS trivy
+FROM anchore/grype:v0.122.1 AS grype
+FROM anchore/syft:v1.57.2 AS syft
+
 FROM python:3.14-slim
 
 ENV PYTHONUNBUFFERED=1
@@ -11,22 +15,21 @@ LABEL org.opencontainers.image.licenses="MIT"
 
 WORKDIR /app
 
-# Install system dependencies, Trivy, and poetry
 # WeasyPrint runtime libs: libcairo2, libpango-1.0-0, libpangoft2-1.0-0,
 # libgdk-pixbuf-2.0-0, shared-mime-info.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        curl \
         libcairo2 \
         libgdk-pixbuf-2.0-0 \
         libpango-1.0-0 \
         libpangoft2-1.0-0 \
         shared-mime-info \
-    && curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin \
-    && curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin \
-    && curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && pip install poetry
+
+COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
+COPY --from=grype /grype /usr/local/bin/grype
+COPY --from=syft /syft /usr/local/bin/syft
 
 # Copy poetry files
 COPY backend/pyproject.toml backend/poetry.lock* ./

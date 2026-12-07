@@ -8,7 +8,7 @@ metadata:
 spec:
   replicas: {{ .Values.dragonflyOperator.replicas | default 2 }}
 
-  image: {{ .Values.dragonflyOperator.image | default "docker.dragonflydb.io/dragonflydb/dragonfly" }}
+  image: {{ .Values.dragonflyOperator.image | default "docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0" }}
 
   resources:
     {{- toYaml .Values.dragonflyOperator.resources | nindent 4 }}

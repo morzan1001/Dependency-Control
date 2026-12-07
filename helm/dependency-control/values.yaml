@@ -509,7 +509,7 @@ trivyServer:
   replicaCount: 2
   image:
     repository: ghcr.io/aquasecurity/trivy
-    tag: "0.62.1"
+    tag: "0.77.0"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -542,7 +542,7 @@ ollama:
   enabled: true
   image:
     repository: ollama/ollama
-    tag: "0.34.4"  # pinned for reproducibility — needs to support gemma4; see https://github.com/ollama/ollama/releases
+    tag: "0.40.21"  # pinned for reproducibility — needs to support gemma4; see https://github.com/ollama/ollama/releases
   model: gemma4:26b
   gpu:
     enabled: false
