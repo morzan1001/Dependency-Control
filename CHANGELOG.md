@@ -1,3 +1,11 @@
+# Release 1.9.75
+
+## 📦 Build & CI
+
+- chore(release): 1.9.75 — scan delta loads every tab up front and no longer flickers (#0)
+
+
+
 # Release 1.9.74
 
 ## 📦 Build & CI
