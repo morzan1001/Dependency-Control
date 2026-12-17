@@ -57,7 +57,6 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
   return (
     <div className="space-y-3 text-sm">
       <DeltaSummaryCards category="findings" totals={data?.totals} className={dimmed} />
-      <DeltaWaivers delta={data} />
       <DeltaFilterBar>
         <DeltaFilterGroup label="Severity" options={SEVERITIES} isActive={(s) => severity.includes(s)}
           onSelect={(s) => setSeverity(toggle(severity, s))} />
@@ -65,6 +64,7 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
           onSelect={(t) => setTypes(toggle(types, t))} labelOf={(t) => FINDING_TYPE_LABELS[t]} />
         <DeltaFilterGroup label="Change" options={CHANGES} isActive={(c) => change === c} onSelect={setChange} />
       </DeltaFilterBar>
+      <DeltaWaivers delta={data} className={dimmed} />
       <div className="rounded-md border">
         <Table>
           <TableHeader>

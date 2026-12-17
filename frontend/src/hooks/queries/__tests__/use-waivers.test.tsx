@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { waiverApi } from "@/api/waivers";
 import { useCreateWaiver, useDeleteWaiver, useWaiverList } from "../use-waivers";
+import { deltaQuery } from "@/components/scans/delta/shared/useDeltaTabQuery";
 
 vi.mock("@/api/waivers", () => ({
   waiverApi: {
@@ -101,7 +102,8 @@ describe("waiver mutations", () => {
     const delta = vi.fn().mockResolvedValue({});
     const { result } = renderHook(
       () => {
-        useQuery({ queryKey: ["scan-delta", "findings", "p1", "a", "b", 1, { change: "all" }], queryFn: delta, staleTime: Infinity });
+        const page = deltaQuery({ category: "findings", projectId: "p1", fromScanId: "a", toScanId: "b", filters: { change: "all" } });
+        useQuery({ ...page, queryFn: delta, staleTime: Infinity });
         return useCreateWaiver();
       },
       { wrapper: makeWrapper() },

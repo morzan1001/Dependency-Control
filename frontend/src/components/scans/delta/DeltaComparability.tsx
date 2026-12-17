@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import type { ReachabilityStats } from '@/types/scan'
 import type { ScanDeltaResponse } from '@/types/scanDelta'
 
@@ -21,9 +22,14 @@ type Reachability = Pick<ReachabilityStats, 'analyzed_count' | 'coverable_count'
 // Same rule as the delta endpoint: a scan with nothing coverable and nothing analysed reports no reachability.
 const reported = (side: Reachability) => (side?.coverable_count || side?.analyzed_count ? side : null)
 
-function NoteBox({ from, to, children }: { readonly from: string | null; readonly to: string | null; readonly children: ReactNode }) {
+function NoteBox({ from, to, className, children }: {
+  readonly from: string | null
+  readonly to: string | null
+  readonly className?: string
+  readonly children: ReactNode
+}) {
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-dashed bg-muted/30 p-2 text-xs text-muted-foreground">
+    <div className={cn('flex flex-col gap-1 rounded-md border border-dashed bg-muted/30 p-2 text-xs text-muted-foreground', className)}>
       {from !== null && to !== null && (
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           <span><span className="font-medium uppercase">{FROM_LABEL}</span>{' '}{from}</span>
@@ -54,7 +60,7 @@ export function DeltaReachability(props: { readonly from: Reachability; readonly
   )
 }
 
-export function DeltaWaivers({ delta }: { readonly delta: ScanDeltaResponse | undefined }) {
+export function DeltaWaivers({ delta, className }: { readonly delta: ScanDeltaResponse | undefined; readonly className?: string }) {
   if (!delta) return null
   const { from_waived_excluded: fromWaived, to_waived_excluded: toWaived, waiver_only_changes: waiverOnly } = delta
   const showWaived = fromWaived > NONE || toWaived > NONE
@@ -64,6 +70,7 @@ export function DeltaWaivers({ delta }: { readonly delta: ScanDeltaResponse | un
     <NoteBox
       from={showWaived ? `${fromWaived} waived hidden` : null}
       to={showWaived ? `${toWaived} waived hidden` : null}
+      className={className}
     >
       {/* Equal counts hide unequal sets, so the warning keys on the changes a waiver actually explains. */}
       <span>{waiverOnly > NONE ? waiversDiverged(waiverOnly) : WAIVERS_HIDDEN}</span>

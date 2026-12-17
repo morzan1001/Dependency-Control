@@ -233,8 +233,10 @@ describe('DeltaHeader - what the comparison uses', () => {
 
     renderHeader()
 
-    expect(screen.getByTitle(rescan.id)).toBeInTheDocument()
-    expect(screen.getByTitle(toScan.id)).toBeInTheDocument()
+    for (const id of [rescan.id, toScan.id]) {
+      expect(screen.getByTitle(id)).toBeInTheDocument()
+      expect(screen.getByTitle(id).previousElementSibling).toHaveClass('min-h-4')
+    }
   })
 
   it("describes each side with its scan's branch and commit", async () => {
@@ -260,6 +262,20 @@ describe('DeltaHeader - what the comparison uses', () => {
     expect(await screen.findByText(new RegExp(`reachability ${NOT_ANALYSED}/${COVERABLE} analysed`))).toBeInTheDocument()
     expect(screen.getByText(new RegExp(`reachability ${ANALYSED}/${COVERABLE} analysed`))).toBeInTheDocument()
     expect(screen.getByText(RISK_SCORE_WARNING)).toBeInTheDocument()
+  })
+
+  // A scan still loading is not a scan without a callgraph, so half an answer would be a false warning.
+  it('holds the reachability line until both scans are known', async () => {
+    mockScanSources()
+    vi.mocked(scansApi.scanApi.getOne).mockImplementation((id) => (id === rescan.id
+      ? new Promise(() => {})
+      : getOne(id).then((scan) => ({ ...scan, stats: { reachability: reachability(ANALYSED) } }))))
+
+    renderHeader()
+
+    await screen.findByText(toScan.branch)
+    expect(screen.queryByText(/reachability/)).not.toBeInTheDocument()
+    expect(screen.queryByText(RISK_SCORE_WARNING)).not.toBeInTheDocument()
   })
 
   it('says nothing about reachability when neither scan reports any', async () => {

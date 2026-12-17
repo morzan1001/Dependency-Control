@@ -68,7 +68,7 @@ function ScanSide({ label, scanId, scan, options, onSelect }: {
         </SelectContent>
       </Select>
       <div className="space-y-1 text-xs text-muted-foreground">
-        {/* min-h-4 holds the line while the scan loads, so its details do not push the page down. */}
+        {/* min-h-4 keeps this line in place while the scan loads. */}
         <div className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1">
           {scan?.branch && <span className="flex items-center gap-1"><GitBranch className="h-3 w-3" />{scan.branch}</span>}
           {scan?.commit_hash && (
@@ -140,7 +140,10 @@ export function DeltaHeader({ projectId, fromScanId, toScanId, onChange }: Reado
             </Button>
           </div>
         )}
-        <DeltaReachability from={fromScan?.stats?.reachability} to={toScan?.stats?.reachability} />
+        {/* A scan still loading is not one without a callgraph, so half an answer would warn falsely. */}
+        {fromScan && toScan && (
+          <DeltaReachability from={fromScan.stats?.reachability} to={toScan.stats?.reachability} />
+        )}
       </CardContent>
     </Card>
   )

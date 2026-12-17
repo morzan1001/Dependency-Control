@@ -149,11 +149,7 @@ describe('ScanDelta page', () => {
   })
 
   it('keeps the reachability line in place across a tab switch', async () => {
-    vi.mocked(deltaApi.getScanDelta).mockImplementation(async (args) => ({
-      ...(await deltaByCategory(args)),
-      from_reachability: { coverable_count: COVERABLE, analyzed_count: NOT_ANALYSED },
-      to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
-    }))
+    vi.mocked(deltaApi.getScanDelta).mockImplementation(deltaByCategory)
     vi.mocked(scansApi.scanApi.getOne).mockImplementation((id: string) => Promise.resolve(scan(id)))
     vi.mocked(releaseApi.list).mockResolvedValue(noReleases)
     renderPage()

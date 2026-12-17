@@ -191,8 +191,7 @@ describe("FindingsDeltaTab", () => {
     fireEvent.click(screen.getByRole("button", { name: /^added$/i }));
 
     await waitFor(() => expect(getScanDelta).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("+2")).toBeInTheDocument();
-    expect(screen.queryByText("+0")).not.toBeInTheDocument();
+    expect(screen.getByText("+2").closest(".space-y-2")).toHaveClass("opacity-60");
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 1);
     expect(within(table).getByText("CVE-1").closest("tbody")).toHaveClass("opacity-60");
@@ -224,14 +223,28 @@ describe("FindingsDeltaTab", () => {
     consoleError.mockRestore();
   });
 
-  it("explains below the totals how many findings its own filtered response hides behind waivers", async () => {
-    (api.getScanDelta as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-      ...sampleResponse, from_waived_excluded: 12, to_waived_excluded: 9, waiver_only_changes: 0,
-    });
+  it("explains above the table how many findings its own filtered response hides behind waivers", async () => {
+    const getScanDelta = api.getScanDelta as unknown as ReturnType<typeof vi.fn>;
+    let answerFiltered: (value: unknown) => void = () => {};
+    const filtered = new Promise((resolve) => { answerFiltered = resolve; });
+    getScanDelta.mockImplementation(async (args: { findingType?: string[] }) => (args.findingType
+      ? filtered
+      : { ...sampleResponse, from_waived_excluded: 12, to_waived_excluded: 9, waiver_only_changes: 0 }));
     renderTab();
 
-    expect(await screen.findByText(/12 waived hidden/)).toBeInTheDocument();
-    expect(screen.getByText(/9 waived hidden/)).toBeInTheDocument();
+    const box = (await screen.findByText(/12 waived hidden/)).closest(".border-dashed");
+    // Between the filters and the table, so neither the tiles nor the chip just clicked move when it changes.
+    const isBefore = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(isBefore(screen.getByRole("button", { name: "EOL" }), box!)).toBe(true);
+    expect(isBefore(box!, screen.getByRole("table"))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "License" }));
+    await waitFor(() => expect(getScanDelta).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(/12 waived hidden/).closest(".opacity-60")).not.toBeNull();
+
+    answerFiltered({ ...sampleResponse, from_waived_excluded: 3, to_waived_excluded: 1, waiver_only_changes: 0 });
+    expect(await screen.findByText(/3 waived hidden/)).toBeInTheDocument();
+    expect(screen.queryByText(/12 waived hidden/)).not.toBeInTheDocument();
   });
 
   it("says so under the table when no finding changed, where a phone shows it", async () => {
