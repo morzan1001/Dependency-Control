@@ -9,8 +9,7 @@ import * as scansApi from '@/api/scans'
 import { useLatestProjectRelease, type LatestProjectRelease } from '@/hooks/queries/use-releases'
 import { SCAN_WINDOW_PAGE_SIZE, useProjectScanWindow } from '@/hooks/queries/use-scans'
 import type { ReleaseItem } from '@/types/release'
-import type { ScanWithReleases } from '@/types/scan'
-import type { ScanDeltaResponse } from '@/types/scanDelta'
+import type { ReachabilityStats, ScanWithReleases } from '@/types/scan'
 
 vi.mock('@/api/scans')
 vi.mock('@/hooks/queries/use-scans', async (importOriginal) => ({
@@ -59,7 +58,6 @@ function renderHeader(
   onChange = vi.fn(),
   releases: ReleaseItem[] = [],
   toScanId: string = toScan.id,
-  delta: ScanDeltaResponse | null = null,
 ) {
   // Annotated, not inferred: an inferred fixture drops a field from the hook's type silently.
   const resolved: LatestProjectRelease = {
@@ -71,8 +69,7 @@ function renderHeader(
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={qc}>
-      <DeltaHeader projectId={PROJECT_ID} fromScanId={rescan.id} toScanId={toScanId} onChange={onChange}
-        delta={delta} />
+      <DeltaHeader projectId={PROJECT_ID} fromScanId={rescan.id} toScanId={toScanId} onChange={onChange} />
     </QueryClientProvider>,
   )
   return { onChange }
@@ -217,76 +214,61 @@ describe('DeltaHeader - release quick pick', () => {
   })
 })
 
-describe('DeltaHeader - what the comparison actually used', () => {
-  const RESOLVED_FROM_ID = 'resolved-from'
-  const RESOLVED_TO_ID = 'resolved-to'
-  const RESOLVED_FROM_BRANCH = 'release-1.0'
-  const RESOLVED_TO_BRANCH = 'main'
-  const RESOLVED_FROM_COMMIT = 'b'.repeat(40)
-  const SHORT_FROM_COMMIT = RESOLVED_FROM_COMMIT.slice(0, 7)
-  const FIRST_PAGE = 1
-  const PAGE_SIZE = 50
-  const ONE_PAGE = 1
-  const NONE = 0
+describe('DeltaHeader - what the comparison uses', () => {
+  const COVERABLE = 120
+  const ANALYSED = 118
+  const NOT_ANALYSED = 0
+  const RISK_SCORE_WARNING = /only its risk scores are reachability-adjusted/i
 
-  // Annotated, not inferred: an inferred fixture drops a field from the response type silently.
-  function deltaWithSides(): ScanDeltaResponse {
-    return {
-      category: 'findings',
-      from_scan_id: rescan.id,
-      to_scan_id: toScan.id,
-      from_side: {
-        scan_id: RESOLVED_FROM_ID,
-        branch: RESOLVED_FROM_BRANCH,
-        commit_hash: RESOLVED_FROM_COMMIT,
-        created_at: '2026-01-02T03:04:00Z',
-      },
-      to_side: {
-        scan_id: RESOLVED_TO_ID,
-        branch: RESOLVED_TO_BRANCH,
-        commit_hash: null,
-        created_at: null,
-      },
-      project_id: PROJECT_ID,
-      totals: { added: NONE, removed: NONE, unchanged: NONE, changed: NONE, by_severity: {}, by_type: {} },
-      page: FIRST_PAGE,
-      page_size: PAGE_SIZE,
-      total_pages: ONE_PAGE,
-      items: [],
-      from_waived_excluded: NONE,
-      to_waived_excluded: NONE,
-      waiver_only_changes: NONE,
-    }
-  }
+  const reachability = (analyzed: number): ReachabilityStats => ({
+    analyzed_count: analyzed, coverable_count: COVERABLE, reachable_count: 0, confirmed_reachable_count: 0,
+    likely_reachable_count: 0, unreachable_count: 0, unknown_count: 0, reachable_critical: 0, reachable_high: 0,
+  })
 
   afterEach(() => vi.clearAllMocks())
 
-  it('names the build each side resolved to, so a wrong side is visible rather than inferred', () => {
+  it('names the compared scan on each side before the scans load, so the row does not grow later', () => {
     mockScanSources()
+    vi.mocked(scansApi.scanApi.getOne).mockReturnValue(new Promise(() => {}))
 
-    renderHeader(vi.fn(), [], toScan.id, deltaWithSides())
+    renderHeader()
 
-    expect(screen.getByTitle(RESOLVED_FROM_ID)).toBeInTheDocument()
-    expect(screen.getByTitle(RESOLVED_TO_ID)).toBeInTheDocument()
+    expect(screen.getByTitle(rescan.id)).toBeInTheDocument()
+    expect(screen.getByTitle(toScan.id)).toBeInTheDocument()
   })
 
-  it('describes each side with the branch, commit and time the response reports', () => {
+  it("describes each side with its scan's branch and commit", async () => {
     mockScanSources()
+    vi.mocked(scansApi.scanApi.getOne).mockImplementation((id) =>
+      getOne(id).then((scan) => ({ ...scan, commit_hash: COMMIT_HASH })))
 
-    renderHeader(vi.fn(), [], toScan.id, deltaWithSides())
+    renderHeader()
 
-    expect(screen.getByText(RESOLVED_FROM_BRANCH)).toBeInTheDocument()
-    expect(screen.getByText(SHORT_FROM_COMMIT)).toBeInTheDocument()
-    expect(screen.getByText(RESOLVED_TO_BRANCH)).toBeInTheDocument()
+    expect(await screen.findByText(rescan.branch)).toBeInTheDocument()
+    expect(screen.getByText(toScan.branch)).toBeInTheDocument()
+    expect(screen.getAllByText(COMMIT_HASH.slice(0, 7))).toHaveLength(2)
   })
 
-  it('falls back to the requested scan before the first response lands', async () => {
+  it('names the reachability each scan was scored with and warns that their scores cannot be compared', async () => {
+    mockScanSources()
+    vi.mocked(scansApi.scanApi.getOne).mockImplementation((id) => getOne(id).then((scan) => ({
+      ...scan, stats: { reachability: reachability(id === rescan.id ? NOT_ANALYSED : ANALYSED) },
+    })))
+
+    renderHeader()
+
+    expect(await screen.findByText(new RegExp(`reachability ${NOT_ANALYSED}/${COVERABLE} analysed`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`reachability ${ANALYSED}/${COVERABLE} analysed`))).toBeInTheDocument()
+    expect(screen.getByText(RISK_SCORE_WARNING)).toBeInTheDocument()
+  })
+
+  it('says nothing about reachability when neither scan reports any', async () => {
     mockScanSources()
 
     renderHeader()
 
-    await waitFor(() => expect(screen.getByText(rescan.branch)).toBeInTheDocument())
-    expect(screen.queryByTitle(RESOLVED_FROM_ID)).not.toBeInTheDocument()
+    await screen.findByText(rescan.branch)
+    expect(screen.queryByText(/reachability/)).not.toBeInTheDocument()
   })
 
   it('names the environment and version the quick pick would compare against', () => {

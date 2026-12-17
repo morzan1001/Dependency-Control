@@ -97,6 +97,22 @@ describe("waiver mutations", () => {
     expect(getAll).toHaveBeenCalledTimes(2);
   });
 
+  it("refetch an open scan delta after a waiver is created, since its totals hide waived findings", async () => {
+    const delta = vi.fn().mockResolvedValue({});
+    const { result } = renderHook(
+      () => {
+        useQuery({ queryKey: ["scan-delta", "findings", "p1", "a", "b", 1, { change: "all" }], queryFn: delta, staleTime: Infinity });
+        return useCreateWaiver();
+      },
+      { wrapper: makeWrapper() },
+    );
+    await waitFor(() => expect(delta).toHaveBeenCalledTimes(1));
+
+    act(() => result.current.mutate({ project_id: "p1", finding_id: "f1", reason: "accepted" }));
+
+    await waitFor(() => expect(delta).toHaveBeenCalledTimes(2));
+  });
+
   it("refetch both after a waiver is deleted", async () => {
     const { result, findings, waivedProbe } = renderScanPageWith(useDeleteWaiver);
     await waitFor(() => expect(findings).toHaveBeenCalledTimes(1));

@@ -21,19 +21,15 @@ type ComponentChangeFilter = (typeof CHANGES)[number];
 export function ComponentsDeltaTab(props: DeltaTabProps) {
   const [change, setChange] = useState<ComponentChangeFilter>("all");
 
-  const { query, setPage } = useDeltaTabQuery({ ...props, category: "components", filters: { change } });
-  const { data, isLoading, isError } = query;
+  const { query, page, setPage } = useDeltaTabQuery({ ...props, category: "components", filters: { change } });
+  const { data, isLoading, isError, isPlaceholderData } = query;
+  const dimmed = isPlaceholderData ? "opacity-60" : undefined;
 
   if (isError) return <DeltaError category="components" />;
 
   return (
     <div className="space-y-3 text-sm">
-      <DeltaSummaryCards
-        added={data?.totals.added ?? 0}
-        removed={data?.totals.removed ?? 0}
-        unchanged={data?.totals.unchanged ?? 0}
-        changed={data?.totals.changed ?? 0}
-      />
+      <DeltaSummaryCards category="components" totals={data?.totals} className={dimmed} />
       <DeltaFilterBar>
         <DeltaFilterGroup label="Change" options={CHANGES} isActive={(c) => change === c} onSelect={setChange} />
       </DeltaFilterBar>
@@ -47,7 +43,7 @@ export function ComponentsDeltaTab(props: DeltaTabProps) {
               <TableHead>License</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={dimmed}>
             {(data?.items as ComponentDeltaItem[] | undefined)?.map((item, i) => (
               <TableRow key={`${item.change}-${item.name}-${i}`}>
                 <TableCell><ChangeBadge change={item.change} /></TableCell>
@@ -69,11 +65,7 @@ export function ComponentsDeltaTab(props: DeltaTabProps) {
         </Table>
         <DeltaEmptyText isLoading={isLoading} rows={data?.items.length ?? 0} text="No component changes" />
       </div>
-      <Pagination
-        page={data?.page ?? 1}
-        totalPages={data?.total_pages ?? 1}
-        onChange={setPage}
-      />
+      <Pagination page={page} totalPages={data?.total_pages ?? 1} nextDisabled={isPlaceholderData} onChange={setPage} />
     </div>
   );
 }

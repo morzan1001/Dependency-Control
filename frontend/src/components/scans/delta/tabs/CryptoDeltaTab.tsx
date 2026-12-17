@@ -21,18 +21,15 @@ type CryptoChangeFilter = (typeof CHANGES)[number];
 export function CryptoDeltaTab(props: DeltaTabProps) {
   const [change, setChange] = useState<CryptoChangeFilter>("all");
 
-  const { query, setPage } = useDeltaTabQuery({ ...props, category: "crypto", filters: { change } });
-  const { data, isLoading, isError } = query;
+  const { query, page, setPage } = useDeltaTabQuery({ ...props, category: "crypto", filters: { change } });
+  const { data, isLoading, isError, isPlaceholderData } = query;
+  const dimmed = isPlaceholderData ? "opacity-60" : undefined;
 
   if (isError) return <DeltaError category="crypto" />;
 
   return (
     <div className="space-y-3 text-sm">
-      <DeltaSummaryCards
-        added={data?.totals.added ?? 0}
-        removed={data?.totals.removed ?? 0}
-        unchanged={data?.totals.unchanged ?? 0}
-      />
+      <DeltaSummaryCards category="crypto" totals={data?.totals} className={dimmed} />
       <DeltaFilterBar>
         <DeltaFilterGroup label="Change" options={CHANGES} isActive={(c) => change === c} onSelect={setChange} />
       </DeltaFilterBar>
@@ -47,7 +44,7 @@ export function CryptoDeltaTab(props: DeltaTabProps) {
               <TableHead>Locations</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={dimmed}>
             {(data?.items as CryptoDeltaItem[] | undefined)?.map((item, i) => (
               <TableRow key={`${item.change}-${item.name}-${i}`}>
                 <TableCell><ChangeBadge change={item.change} /></TableCell>
@@ -65,11 +62,7 @@ export function CryptoDeltaTab(props: DeltaTabProps) {
         </Table>
         <DeltaEmptyText isLoading={isLoading} rows={data?.items.length ?? 0} text="No crypto changes" />
       </div>
-      <Pagination
-        page={data?.page ?? 1}
-        totalPages={data?.total_pages ?? 1}
-        onChange={setPage}
-      />
+      <Pagination page={page} totalPages={data?.total_pages ?? 1} nextDisabled={isPlaceholderData} onChange={setPage} />
     </div>
   );
 }

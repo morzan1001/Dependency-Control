@@ -4,14 +4,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { DeltaComparability } from '@/components/scans/delta/DeltaComparability'
+import { DeltaReachability } from '@/components/scans/delta/DeltaComparability'
 import { useLatestProjectRelease } from '@/hooks/queries/use-releases'
 import { SCAN_WINDOW_PAGE_SIZE, useProjectScanWindow, useScan } from '@/hooks/queries/use-scans'
 import { formatDateTime, shortCommitHash } from '@/lib/utils'
 import { isScanUsable } from '@/lib/scan-status'
 import type { ReleaseItem } from '@/types/release'
 import { Scan } from '@/types/scan'
-import type { ScanDeltaResponse, ScanDeltaSide } from '@/types/scanDelta'
 
 const RELEASE_MARKER_LABEL = 'Release'
 const COMPARED_PREFIX = 'compared: '
@@ -21,7 +20,6 @@ interface DeltaHeaderProps {
   fromScanId: string
   toScanId: string
   onChange: (from: string, to: string) => void
-  delta: ScanDeltaResponse | null
 }
 
 function ScanLabel({ scan }: { readonly scan: Scan }) {
@@ -46,20 +44,15 @@ function releaseHint(release: ReleaseItem, alreadyCompared: boolean): string {
   return `Compares the ${release.environment} release${version} against the To scan.`
 }
 
-function ScanSide({ label, scanId, options, onSelect, side }: {
+function ScanSide({ label, scanId, scan, options, onSelect }: {
   readonly label: string
   readonly scanId: string
+  readonly scan: Scan | undefined
   readonly options: Scan[]
   readonly onSelect: (id: string) => void
-  readonly side: ScanDeltaSide | null | undefined
 }) {
-  const { data: scan } = useScan(scanId)
   // A rescan or a release older than the option window is missing from the options, which would leave the trigger blank.
   const currentInOptions = options.some((option) => option.id === scanId)
-  // Prefer the resolved side: it is the build the totals describe, and a symbolic side has no scan of its own.
-  const branch = side?.branch ?? scan?.branch
-  const commitHash = side?.commit_hash ?? scan?.commit_hash
-  const createdAt = side?.created_at ?? scan?.created_at
   return (
     <div className="min-w-0 flex-1 space-y-2">
       <p className="text-xs font-medium uppercase text-muted-foreground">{label}</p>
@@ -74,27 +67,26 @@ function ScanSide({ label, scanId, options, onSelect, side }: {
           ))}
         </SelectContent>
       </Select>
-      {(side || scan) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {branch && <span className="flex items-center gap-1"><GitBranch className="h-3 w-3" />{branch}</span>}
-          {commitHash && (
+      <div className="space-y-1 text-xs text-muted-foreground">
+        {/* min-h-4 holds the line while the scan loads, so its details do not push the page down. */}
+        <div className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1">
+          {scan?.branch && <span className="flex items-center gap-1"><GitBranch className="h-3 w-3" />{scan.branch}</span>}
+          {scan?.commit_hash && (
             <span className="flex items-center gap-1 font-mono">
-              <GitCommit className="h-3 w-3" />{shortCommitHash(commitHash)}
+              <GitCommit className="h-3 w-3" />{shortCommitHash(scan.commit_hash)}
             </span>
           )}
-          {createdAt && <span>{formatDateTime(createdAt)}</span>}
-          {side && (
-            <span className="max-w-full truncate font-mono" title={side.scan_id}>
-              {`${COMPARED_PREFIX}${side.scan_id}`}
-            </span>
-          )}
+          {scan?.created_at && <span>{formatDateTime(scan.created_at)}</span>}
         </div>
-      )}
+        <p className="truncate font-mono" title={scanId}>{`${COMPARED_PREFIX}${scanId}`}</p>
+      </div>
     </div>
   )
 }
 
-export function DeltaHeader({ projectId, fromScanId, toScanId, onChange, delta }: Readonly<DeltaHeaderProps>) {
+export function DeltaHeader({ projectId, fromScanId, toScanId, onChange }: Readonly<DeltaHeaderProps>) {
+  const { data: fromScan } = useScan(fromScanId)
+  const { data: toScan } = useScan(toScanId)
   const { data, hasNextPage, fetchNextPage } = useProjectScanWindow(projectId)
   // Pages are offsets read click by click, so a scan created in between repeats one already shown.
   const scanById = new Map((data?.pages.flat() ?? []).map((s) => [s.id, s]))
@@ -129,13 +121,13 @@ export function DeltaHeader({ projectId, fromScanId, toScanId, onChange, delta }
           </div>
         )}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <ScanSide label="From" scanId={fromScanId} options={options} side={delta?.from_side}
+          <ScanSide label="From" scanId={fromScanId} scan={fromScan} options={options}
             onSelect={(id) => id !== toScanId && onChange(id, toScanId)} />
           <Button variant="outline" size="icon" className="shrink-0 self-center sm:self-auto"
             onClick={() => onChange(toScanId, fromScanId)} aria-label="Swap scans">
             <ArrowLeftRight className="h-4 w-4" />
           </Button>
-          <ScanSide label="To" scanId={toScanId} options={options} side={delta?.to_side}
+          <ScanSide label="To" scanId={toScanId} scan={toScan} options={options}
             onSelect={(id) => id !== fromScanId && onChange(fromScanId, id)} />
         </div>
         {hasNextPage && (
@@ -148,7 +140,7 @@ export function DeltaHeader({ projectId, fromScanId, toScanId, onChange, delta }
             </Button>
           </div>
         )}
-        <DeltaComparability delta={delta} />
+        <DeltaReachability from={fromScan?.stats?.reachability} to={toScan?.stats?.reachability} />
       </CardContent>
     </Card>
   )

@@ -3,16 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { FindingsDeltaTab } from "../tabs/FindingsDeltaTab";
 import * as api from "@/api/scanDelta";
-import type { ScanDeltaResponse } from "@/types/scanDelta";
 import { formatDate } from "@/lib/utils";
 
 vi.mock("@/api/scanDelta");
 
-function renderTab(onLoaded: (delta: ScanDeltaResponse) => void = () => {}) {
+function renderTab() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <FindingsDeltaTab projectId="p1" fromScanId="a" toScanId="b" onLoaded={onLoaded} />
+      <FindingsDeltaTab projectId="p1" fromScanId="a" toScanId="b" />
     </QueryClientProvider>,
   );
 }
@@ -181,6 +180,58 @@ describe("FindingsDeltaTab", () => {
     await waitFor(() =>
       expect(getScanDelta).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, severity: ["high"] })),
     );
+  });
+
+  it("keeps the previous totals and rows, dimmed, while a filter change loads", async () => {
+    const getScanDelta = api.getScanDelta as unknown as ReturnType<typeof vi.fn>;
+    getScanDelta.mockResolvedValueOnce(sampleResponse).mockReturnValue(new Promise(() => {}));
+    renderTab();
+    await screen.findByText("CVE-1");
+
+    fireEvent.click(screen.getByRole("button", { name: /^added$/i }));
+
+    await waitFor(() => expect(getScanDelta).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("+2")).toBeInTheDocument();
+    expect(screen.queryByText("+0")).not.toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 1);
+    expect(within(table).getByText("CVE-1").closest("tbody")).toHaveClass("opacity-60");
+  });
+
+  it("moves the pager to the requested page while that page loads", async () => {
+    const getScanDelta = api.getScanDelta as unknown as ReturnType<typeof vi.fn>;
+    getScanDelta.mockResolvedValueOnce({ ...sampleResponse, total_pages: 3 }).mockReturnValue(new Promise(() => {}));
+    renderTab();
+
+    fireEvent.click(await screen.findByRole("button", { name: /next/i }));
+
+    expect(await screen.findByText(/Page 2 of 3/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
+  });
+
+  it("renders two findings that share an id on different components", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const licenseFinding = { ...sampleResponse.items[0], finding_id: "LIC-UNKNOWN", finding_type: "license", title: "Unknown license" };
+    (api.getScanDelta as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...sampleResponse,
+      items: [{ ...licenseFinding, component: "libA" }, { ...licenseFinding, component: "libB" }],
+    });
+    renderTab();
+
+    expect(await screen.findByText("libA")).toBeInTheDocument();
+    expect(screen.getByText("libB")).toBeInTheDocument();
+    expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+    consoleError.mockRestore();
+  });
+
+  it("explains below the totals how many findings its own filtered response hides behind waivers", async () => {
+    (api.getScanDelta as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...sampleResponse, from_waived_excluded: 12, to_waived_excluded: 9, waiver_only_changes: 0,
+    });
+    renderTab();
+
+    expect(await screen.findByText(/12 waived hidden/)).toBeInTheDocument();
+    expect(screen.getByText(/9 waived hidden/)).toBeInTheDocument();
   });
 
   it("says so under the table when no finding changed, where a phone shows it", async () => {

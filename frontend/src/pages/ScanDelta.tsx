@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useQueries } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -9,35 +9,35 @@ import { ComponentsDeltaTab } from '@/components/scans/delta/tabs/ComponentsDelt
 import { CryptoDeltaTab } from '@/components/scans/delta/tabs/CryptoDeltaTab'
 import { DeltaBadge } from '@/components/scans/delta/shared/DeltaBadge'
 import { DeltaHeader } from '@/components/scans/delta/DeltaHeader'
+import { deltaQuery } from '@/components/scans/delta/shared/useDeltaTabQuery'
 import type { ScanDeltaResponse } from '@/types/scanDelta'
 
-type TabId = 'findings' | 'components' | 'crypto'
-const TAB_IDS = new Set<TabId>(['findings', 'components', 'crypto'])
+const TABS = [
+  { category: 'findings', label: 'Findings', Body: FindingsDeltaTab },
+  { category: 'components', label: 'Components', Body: ComponentsDeltaTab },
+  { category: 'crypto', label: 'Crypto', Body: CryptoDeltaTab },
+] as const
 
-const changeCount = (delta: ScanDeltaResponse): number =>
-  delta.totals.added + delta.totals.removed + delta.totals.changed
+const changeCount = (delta: ScanDeltaResponse | undefined): number | null =>
+  delta ? delta.totals.added + delta.totals.removed + delta.totals.changed : null
 
 export default function ScanDelta() {
-  const { id } = useParams<{ id: string }>()
+  const { id = '' } = useParams<{ id: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
-  const from = searchParams.get('from')
-  const to = searchParams.get('to')
-  const tabParam = searchParams.get('tab')
-  const tab: TabId = TAB_IDS.has(tabParam as TabId) ? (tabParam as TabId) : 'findings'
+  const from = searchParams.get('from') ?? ''
+  const to = searchParams.get('to') ?? ''
+  const tab = TABS.find(({ category }) => category === searchParams.get('tab'))?.category ?? 'findings'
+  const valid = !!id && !!from && !!to && from !== to
 
-  const [counts, setCounts] = useState<Record<TabId, number | null>>({
-    findings: null, components: null, crypto: null,
+  // Each tab opens on page 1 unfiltered, so it renders from these entries instead of asking again.
+  const summaries = useQueries({
+    queries: TABS.map(({ category }) => ({
+      ...deltaQuery({ category, projectId: id, fromScanId: from, toScanId: to, filters: { change: 'all' } }),
+      enabled: valid,
+    })),
   })
-  // Only the mounted tab holds a response, so the pair's header labels read whichever tab answered last.
-  const [delta, setDelta] = useState<ScanDeltaResponse | null>(null)
 
-  const onLoaded = useCallback((tabId: TabId, loaded: ScanDeltaResponse) => {
-    const n = changeCount(loaded)
-    setCounts((prev) => (prev[tabId] === n ? prev : { ...prev, [tabId]: n }))
-    setDelta(loaded)
-  }, [])
-
-  if (!id || !from || !to || from === to) {
+  if (!valid) {
     return (
       <div>
         <Card>
@@ -59,17 +59,6 @@ export default function ScanDelta() {
     setSearchParams(params, { replace: true })
   }
 
-  const onTabChange = (value: string) => {
-    setDelta(null)
-    setParams({ tab: value })
-  }
-
-  const onPairChange = (nextFrom: string, nextTo: string) => {
-    setCounts({ findings: null, components: null, crypto: null })
-    setDelta(null)
-    setParams({ from: nextFrom, to: nextTo })
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -82,27 +71,23 @@ export default function ScanDelta() {
         </div>
       </div>
 
-      <DeltaHeader projectId={id} fromScanId={from} toScanId={to} onChange={onPairChange} delta={delta} />
+      <DeltaHeader projectId={id} fromScanId={from} toScanId={to}
+        onChange={(nextFrom, nextTo) => setParams({ from: nextFrom, to: nextTo })} />
 
       {/* key remounts tab bodies on pair change so filters/pagination reset */}
-      <Tabs key={`${from}->${to}`} value={tab} onValueChange={onTabChange} className="space-y-4">
+      <Tabs key={`${from}->${to}`} value={tab} onValueChange={(value) => setParams({ tab: value })} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="findings">Findings <DeltaBadge count={counts.findings} /></TabsTrigger>
-          <TabsTrigger value="components">Components <DeltaBadge count={counts.components} /></TabsTrigger>
-          <TabsTrigger value="crypto">Crypto <DeltaBadge count={counts.crypto} /></TabsTrigger>
+          {TABS.map(({ category, label }, index) => (
+            <TabsTrigger key={category} value={category}>
+              {label} <DeltaBadge count={changeCount(summaries[index].data)} />
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent value="findings">
-          <FindingsDeltaTab projectId={id} fromScanId={from} toScanId={to}
-            onLoaded={(loaded) => onLoaded('findings', loaded)} />
-        </TabsContent>
-        <TabsContent value="components">
-          <ComponentsDeltaTab projectId={id} fromScanId={from} toScanId={to}
-            onLoaded={(loaded) => onLoaded('components', loaded)} />
-        </TabsContent>
-        <TabsContent value="crypto">
-          <CryptoDeltaTab projectId={id} fromScanId={from} toScanId={to}
-            onLoaded={(loaded) => onLoaded('crypto', loaded)} />
-        </TabsContent>
+        {TABS.map(({ category, Body }) => (
+          <TabsContent key={category} value={category}>
+            <Body projectId={id} fromScanId={from} toScanId={to} />
+          </TabsContent>
+        ))}
       </Tabs>
     </div>
   )

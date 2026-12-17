@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { DeltaComparability } from '../DeltaComparability'
+import { DeltaReachability, DeltaWaivers } from '../DeltaComparability'
 import type { ScanDeltaResponse } from '@/types/scanDelta'
 
 const FROM_SCAN_ID = 'a'
@@ -43,28 +43,27 @@ function delta(overrides: Partial<ScanDeltaResponse> = {}): ScanDeltaResponse {
   }
 }
 
-describe('DeltaComparability', () => {
+describe('DeltaReachability', () => {
   afterEach(cleanup)
 
-  it('stays out of the way when neither side has anything to explain', () => {
-    const { container } = render(<DeltaComparability delta={delta()} />)
+  it('stays out of the way when neither scan reports reachability', () => {
+    const { container } = render(<DeltaReachability from={null} to={undefined} />)
 
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('renders nothing before the first response lands', () => {
-    const { container } = render(<DeltaComparability delta={null} />)
+  it('treats a scan with nothing coverable or analysed as reporting no reachability', () => {
+    const none = { coverable_count: 0, analyzed_count: 0 }
+    const { container } = render(<DeltaReachability from={none} to={none} />)
 
     expect(container).toBeEmptyDOMElement()
   })
 
   it('names the reachability each side was scored with and warns that scores cannot be compared', () => {
     render(
-      <DeltaComparability
-        delta={delta({
-          from_reachability: { coverable_count: COVERABLE, analyzed_count: NOT_ANALYSED },
-          to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
-        })}
+      <DeltaReachability
+        from={{ coverable_count: COVERABLE, analyzed_count: NOT_ANALYSED }}
+        to={{ coverable_count: COVERABLE, analyzed_count: ANALYSED }}
       />,
     )
 
@@ -74,37 +73,39 @@ describe('DeltaComparability', () => {
   })
 
   it('says a side reports no reachability at all rather than printing a zero', () => {
-    render(
-      <DeltaComparability
-        delta={delta({ to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED } })}
-      />,
-    )
+    render(<DeltaReachability from={null} to={{ coverable_count: COVERABLE, analyzed_count: ANALYSED }} />)
 
     expect(screen.getByText(/no reachability/)).toBeInTheDocument()
     expect(screen.getByText(RISK_SCORE_WARNING)).toBeInTheDocument()
   })
 
   it('leaves the scores alone when both sides carry the same kind of enrichment', () => {
-    render(
-      <DeltaComparability
-        delta={delta({
-          from_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
-          to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
-        })}
-      />,
-    )
+    const analysed = { coverable_count: COVERABLE, analyzed_count: ANALYSED }
+    render(<DeltaReachability from={analysed} to={analysed} />)
 
     expect(screen.queryByText(RISK_SCORE_WARNING)).not.toBeInTheDocument()
+  })
+})
+
+describe('DeltaWaivers', () => {
+  afterEach(cleanup)
+
+  it('stays out of the way when no waiver hides anything', () => {
+    const { container } = render(<DeltaWaivers delta={delta()} />)
+
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('renders nothing before the first response lands', () => {
+    const { container } = render(<DeltaWaivers delta={undefined} />)
+
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('counts the waived findings hidden per side and says how many changes a waiver explains', () => {
     render(
-      <DeltaComparability
-        delta={delta({
-          from_waived_excluded: FROM_WAIVED,
-          to_waived_excluded: TO_WAIVED,
-          waiver_only_changes: WAIVER_ONLY,
-        })}
+      <DeltaWaivers
+        delta={delta({ from_waived_excluded: FROM_WAIVED, to_waived_excluded: TO_WAIVED, waiver_only_changes: WAIVER_ONLY })}
       />,
     )
 
@@ -116,12 +117,8 @@ describe('DeltaComparability', () => {
 
   it('warns about a lapsed waiver even when both sides hide the same number of findings', () => {
     render(
-      <DeltaComparability
-        delta={delta({
-          from_waived_excluded: SAME_WAIVED,
-          to_waived_excluded: SAME_WAIVED,
-          waiver_only_changes: ONE_WAIVER_ONLY,
-        })}
+      <DeltaWaivers
+        delta={delta({ from_waived_excluded: SAME_WAIVED, to_waived_excluded: SAME_WAIVED, waiver_only_changes: ONE_WAIVER_ONLY })}
       />,
     )
 
@@ -129,11 +126,7 @@ describe('DeltaComparability', () => {
   })
 
   it('explains the shortfall without the lapsed-waiver warning when no change is a waiver difference', () => {
-    render(
-      <DeltaComparability
-        delta={delta({ from_waived_excluded: FROM_WAIVED, to_waived_excluded: TO_WAIVED })}
-      />,
-    )
+    render(<DeltaWaivers delta={delta({ from_waived_excluded: FROM_WAIVED, to_waived_excluded: TO_WAIVED })} />)
 
     expect(screen.getByText(BOTH_SIDES_HIDE)).toBeInTheDocument()
     expect(screen.queryByText(LAPSED_WAIVER_WARNING)).not.toBeInTheDocument()

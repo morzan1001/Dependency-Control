@@ -16,6 +16,7 @@ import { ChangeBadge } from "../shared/ChangeBadge";
 import { DeltaError } from "../shared/DeltaError";
 import { Pagination } from "@/components/ui/pagination";
 import { DeltaSummaryCards } from "../shared/DeltaSummaryCards";
+import { DeltaWaivers } from "../DeltaComparability";
 import { DeltaEmptyText, DeltaFilterBar, DeltaFilterGroup, DeltaLoadingRows } from "../shared/DeltaTableParts";
 import { type DeltaTabProps, useDeltaTabQuery } from "../shared/useDeltaTabQuery";
 
@@ -39,7 +40,7 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
   const [types, setTypes] = useState<string[]>([]);
   const [change, setChange] = useState<FindingsChangeFilter>("all");
 
-  const { query, setPage } = useDeltaTabQuery({
+  const { query, page, setPage } = useDeltaTabQuery({
     ...props,
     category: "findings",
     filters: {
@@ -48,19 +49,15 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
       findingType: types.length ? types : undefined,
     },
   });
-  const { data, isLoading, isError } = query;
+  const { data, isLoading, isError, isPlaceholderData } = query;
+  const dimmed = isPlaceholderData ? "opacity-60" : undefined;
 
   if (isError) return <DeltaError category="findings" />;
 
   return (
     <div className="space-y-3 text-sm">
-      <DeltaSummaryCards
-        added={data?.totals.added ?? 0}
-        removed={data?.totals.removed ?? 0}
-        unchanged={data?.totals.unchanged ?? 0}
-        changed={data?.totals.changed ?? 0}
-        bySeverity={data?.totals.by_severity}
-      />
+      <DeltaSummaryCards category="findings" totals={data?.totals} className={dimmed} />
+      <DeltaWaivers delta={data} />
       <DeltaFilterBar>
         <DeltaFilterGroup label="Severity" options={SEVERITIES} isActive={(s) => severity.includes(s)}
           onSelect={(s) => setSeverity(toggle(severity, s))} />
@@ -80,9 +77,9 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
               <TableHead className="w-[120px]">First seen</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {(data?.items as FindingDeltaItem[] | undefined)?.map((item) => (
-              <TableRow key={`${item.change}-${item.finding_id}`}>
+          <TableBody className={dimmed}>
+            {(data?.items as FindingDeltaItem[] | undefined)?.map((item, i) => (
+              <TableRow key={`${item.change}-${item.finding_id}-${i}`}>
                 <TableCell><ChangeBadge change={item.change} /></TableCell>
                 <TableCell><SeverityBadge severity={item.severity} /></TableCell>
                 <TableCell><FindingTypeBadge type={item.finding_type} /></TableCell>
@@ -101,11 +98,7 @@ export function FindingsDeltaTab(props: DeltaTabProps) {
         </Table>
         <DeltaEmptyText isLoading={isLoading} rows={data?.items.length ?? 0} text="No findings changes" />
       </div>
-      <Pagination
-        page={data?.page ?? 1}
-        totalPages={data?.total_pages ?? 1}
-        onChange={setPage}
-      />
+      <Pagination page={page} totalPages={data?.total_pages ?? 1} nextDisabled={isPlaceholderData} onChange={setPage} />
     </div>
   );
 }

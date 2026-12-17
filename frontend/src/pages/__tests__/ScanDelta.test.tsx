@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,7 @@ import * as scansApi from '@/api/scans'
 import { releaseApi } from '@/api/releases'
 import type { DeltaCategory, ScanDeltaResponse } from '@/types/scanDelta'
 import type { ReleaseListResponse } from '@/types/release'
-import type { ScanWithReleases } from '@/types/scan'
+import type { ReachabilityStats, ScanWithReleases } from '@/types/scan'
 
 vi.mock('@/api/scanDelta')
 vi.mock('@/api/scans')
@@ -48,10 +48,31 @@ const emptyDelta = (
   ...overrides,
 })
 
+const reachability = (analyzed: number): ReachabilityStats => ({
+  analyzed_count: analyzed, coverable_count: COVERABLE, reachable_count: 0, confirmed_reachable_count: 0,
+  likely_reachable_count: 0, unreachable_count: 0, unknown_count: 0, reachable_critical: 0, reachable_high: 0,
+})
+
 const scan = (id: string): ScanWithReleases => ({
   id, project_id: PROJECT_ID, branch: 'main', status: COMPLETED,
   created_at: '2026-08-10T12:00:00Z', commit_hash: `c-${id}`, is_release: false, releases: [],
+  stats: { reachability: reachability(id === FROM_SCAN_ID ? NOT_ANALYSED : ANALYSED) },
 })
+
+// Distinct per category, so a badge that reads another tab's totals fails.
+const deltaByCategory = ({ category }: { category: DeltaCategory }): Promise<ScanDeltaResponse> => Promise.resolve(
+  emptyDelta(category, {
+    findings: {},
+    components: { totals: { added: 3, removed: 1, unchanged: 7, changed: 1, by_severity: {}, by_type: {} } },
+    crypto: { totals: { added: 1, removed: 1, unchanged: 4, changed: 0, by_severity: {}, by_type: {} } },
+  }[category]),
+)
+
+const selectTab = async (name: RegExp) => {
+  const tab = screen.getByRole('tab', { name })
+  fireEvent.mouseDown(tab)
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+}
 
 const noReleases: ReleaseListResponse = {
   items: [], total: NO_RELEASES, page: FIRST_PAGE, size: LATEST_RELEASE_LIMIT, pages: 1,
@@ -97,15 +118,51 @@ describe('ScanDelta page', () => {
     })
   })
 
-  it('counts the changes on the badge of each tab that answered', async () => {
-    vi.mocked(deltaApi.getScanDelta).mockResolvedValue(emptyDelta('findings'))
+  it('counts the changes on every tab badge without opening the tab', async () => {
+    vi.mocked(deltaApi.getScanDelta).mockImplementation(deltaByCategory)
     vi.mocked(scansApi.scanApi.getOne).mockImplementation((id: string) => Promise.resolve(scan(id)))
     vi.mocked(releaseApi.list).mockResolvedValue(noReleases)
 
     renderPage()
 
-    expect(await screen.findByRole('tab', { name: 'Findings 3' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Components —' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Components 5' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Findings 3' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Crypto 2' })).toBeInTheDocument()
+    // The open tab shares its summary's request, so the page asks once per category.
+    const calls = vi.mocked(deltaApi.getScanDelta).mock.calls.map(([args]) => args)
+    expect(calls.map((args) => args.category).sort()).toEqual(['components', 'crypto', 'findings'])
+    for (const args of calls) expect(args).toMatchObject({ page: FIRST_PAGE, change: 'all' })
+  })
+
+  it('opens another tab from the preloaded summary without a loading state', async () => {
+    vi.mocked(deltaApi.getScanDelta).mockImplementation(deltaByCategory)
+    vi.mocked(scansApi.scanApi.getOne).mockImplementation((id: string) => Promise.resolve(scan(id)))
+    vi.mocked(releaseApi.list).mockResolvedValue(noReleases)
+    const { container } = renderPage()
+    await screen.findByRole('tab', { name: 'Components 5' })
+
+    await selectTab(/^Components/)
+
+    expect(within(screen.getByRole('tabpanel')).getByText('+3')).toBeInTheDocument()
+    expect(container.querySelectorAll('.animate-pulse')).toHaveLength(0)
+    expect(deltaApi.getScanDelta).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the reachability line in place across a tab switch', async () => {
+    vi.mocked(deltaApi.getScanDelta).mockImplementation(async (args) => ({
+      ...(await deltaByCategory(args)),
+      from_reachability: { coverable_count: COVERABLE, analyzed_count: NOT_ANALYSED },
+      to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
+    }))
+    vi.mocked(scansApi.scanApi.getOne).mockImplementation((id: string) => Promise.resolve(scan(id)))
+    vi.mocked(releaseApi.list).mockResolvedValue(noReleases)
+    renderPage()
+    const line = await screen.findByText(RISK_SCORE_WARNING)
+    await screen.findByRole('tab', { name: 'Components 5' })
+
+    await selectTab(/^Components/)
+
+    expect(line.isConnected).toBe(true)
   })
 
   // The page rejects the pair before it renders the header, so nothing asks for a release here.
@@ -114,25 +171,31 @@ describe('ScanDelta page', () => {
     expect(screen.getByText(/invalid scan comparison/i)).toBeInTheDocument()
   })
 
-  it('carries the per-side labels from the response up to the header', async () => {
-    vi.mocked(deltaApi.getScanDelta).mockResolvedValue(
-      emptyDelta('findings', {
-        from_reachability: { coverable_count: COVERABLE, analyzed_count: NOT_ANALYSED },
-        to_reachability: { coverable_count: COVERABLE, analyzed_count: ANALYSED },
-        from_waived_excluded: FROM_WAIVED,
-        to_waived_excluded: TO_WAIVED,
-        waiver_only_changes: WAIVER_ONLY,
-      }),
-    )
+  // Reachability belongs to the scans, waivers only to findings, so each sits where it holds.
+  it('shows reachability for the pair on every tab and the waiver lines on findings only', async () => {
+    vi.mocked(deltaApi.getScanDelta).mockImplementation(async (args) => (
+      args.category === 'findings'
+        ? emptyDelta('findings', {
+          from_waived_excluded: FROM_WAIVED, to_waived_excluded: TO_WAIVED, waiver_only_changes: WAIVER_ONLY,
+        })
+        : deltaByCategory(args)
+    ))
     vi.mocked(scansApi.scanApi.getOne).mockImplementation((id: string) => Promise.resolve(scan(id)))
     vi.mocked(releaseApi.list).mockResolvedValue(noReleases)
 
     renderPage()
 
-    expect(await screen.findByText(new RegExp(`${FROM_WAIVED} waived hidden`))).toBeInTheDocument()
-    expect(screen.getByText(new RegExp(`${TO_WAIVED} waived hidden`))).toBeInTheDocument()
+    const findings = screen.getByRole('tabpanel')
+    expect(await within(findings).findByText(new RegExp(`${FROM_WAIVED} waived hidden`))).toBeInTheDocument()
+    expect(within(findings).getByText(new RegExp(`${TO_WAIVED} waived hidden`))).toBeInTheDocument()
+    expect(within(findings).getByText(LAPSED_WAIVER_WARNING)).toBeInTheDocument()
+    expect(await screen.findByText(new RegExp(`reachability ${ANALYSED}/${COVERABLE} analysed`))).toBeInTheDocument()
     expect(screen.getByText(RISK_SCORE_WARNING)).toBeInTheDocument()
-    expect(screen.getByText(LAPSED_WAIVER_WARNING)).toBeInTheDocument()
+
+    await selectTab(/^Components/)
+
+    expect(screen.queryByText(/waived hidden/)).not.toBeInTheDocument()
+    expect(screen.getByText(RISK_SCORE_WARNING)).toBeInTheDocument()
   })
 
   it('re-anchors the comparison on the latest release', async () => {

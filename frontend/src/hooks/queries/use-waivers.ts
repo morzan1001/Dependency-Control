@@ -20,6 +20,7 @@ const invalidateWaiverDependents = (queryClient: QueryClient) => {
     queryClient.invalidateQueries({ queryKey: scanKeys.all });
     queryClient.invalidateQueries({ queryKey: ['findings'] });
     queryClient.invalidateQueries({ queryKey: ['waived-findings-probe'] });
+    queryClient.invalidateQueries({ queryKey: ['scan-delta'] });
     queryClient.invalidateQueries({ queryKey: analyticsKeys.all });
     queryClient.invalidateQueries({ queryKey: projectKeys.all });
 };
