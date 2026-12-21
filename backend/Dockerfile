@@ -1,6 +1,6 @@
 FROM ghcr.io/aquasecurity/trivy:0.77.0 AS trivy
 FROM anchore/grype:v0.122.1 AS grype
-FROM anchore/syft:v1.57.2 AS syft
+FROM anchore/syft:v1.58.0 AS syft
 
 FROM python:3.15-slim
 
