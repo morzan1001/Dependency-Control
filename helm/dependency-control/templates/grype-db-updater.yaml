@@ -54,6 +54,11 @@ spec:
                   # empty-bucket window that made backends fail "database does not exist".
                   for dir in "$GRYPE_DB_CACHE_DIR"/*/; do
                     ver="$(basename "$dir")"
+                    # Every publish makes all backends re-read the whole DB, which starves the databases on their nodes.
+                    if cmp -s "$dir/import.json" "/grype-gcs/$ver/import.json"; then
+                      echo "Database $ver is already published, skipping"
+                      continue
+                    fi
                     mkdir -p "/grype-gcs/$ver"
                     # DB first, metadata last, to shrink the db/checksum mismatch window.
                     cp "$dir/vulnerability.db" "/grype-gcs/$ver/vulnerability.db"
@@ -82,10 +87,11 @@ spec:
                 requests:
                   cpu: 100m
                   memory: 256Mi
+                  ephemeral-storage: 4Gi
                 limits:
                   cpu: 500m
                   memory: 512Mi
-                  ephemeral-storage: 4Gi
+                  ephemeral-storage: 8Gi
           volumes:
             - name: grype-gcs
               csi:
@@ -94,5 +100,5 @@ spec:
                   bucketName: {{ .Values.grypeDbUpdater.gcsBucket }}
             - name: tmp
               emptyDir:
-                sizeLimit: 4Gi
+                sizeLimit: 8Gi
 {{- end }}
